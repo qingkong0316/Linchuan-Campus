@@ -356,16 +356,22 @@ h2{margin:0 0 18px}
 @media(pointer:coarse) and (orientation:landscape) and (max-width:960px),(max-height:500px) and (orientation:landscape){
  #ui{--edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));--gap:8px}
  #ui header.panel{padding:3px 6px;gap:5px;flex-direction:row;align-items:center;height:36px}
- #ui header>span,#ui header small,#ui #mini,#ui #place{display:none}
+ #ui header>span,#ui header small,#ui #place{display:none}
+ #ui.walking #mini{display:block!important;width:58px;top:48px;right:var(--edge);bottom:auto;border-width:3px}
+ #ui:not(.walking) #mini,#ui.in-game #mini,#ui.in-302 #mini,#ui.in-315 #mini,#ui.has-roombar #mini{display:none!important}
  #ui header b{font-size:15px;letter-spacing:1px}
  #ui #search{margin:0;width:auto;height:28px;padding:0 8px;font-size:12px}
  #ui nav{flex-direction:row;align-items:center;gap:5px}
  #ui nav .panel{padding:3px;gap:2px;height:36px}
  #ui nav button{height:28px;padding:0 8px;font-size:11.5px}
  #ui #mode svg{display:none}
- #ui #toolsMoreBtn{display:none}
- #ui #toolsMoreMenu{display:contents}
+ #ui #tools{position:relative;flex-wrap:nowrap;gap:2px}
  #ui #tools button{width:28px;height:28px;padding:0}
+ #ui #tools #hubBtn{width:auto;padding:0 8px;font-size:11px;gap:3px}
+ #ui #toolsMoreBtn{display:flex}
+ #ui #toolsMoreMenu{display:none}
+ #ui #tools.more-open #toolsMoreMenu{display:flex;flex-wrap:wrap;position:absolute;top:calc(100% + 6px);right:0;width:168px;padding:6px;gap:4px;background:#fffef8fa;border:1px solid #ffffffad;border-radius:14px;box-shadow:0 8px 24px rgba(16,42,36,.24);z-index:20}
+ #ui #tools.more-open #toolsMoreMenu button{width:34px;height:34px}
  #ui #schedule{top:50px;padding:2px 3px}
  #ui #schedule button{height:26px;font-size:11.5px;padding:0 6px}
  #ui #stick{bottom:14px;left:calc(var(--edge) + 6px);width:82px;height:82px}
@@ -385,8 +391,13 @@ h2{margin:0 0 18px}
  #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(100vw - 360px));padding:6px 12px;font-size:11px}
  #ui.in-game #tip{display:none!important}
 }
-@media(pointer:coarse) and (orientation:landscape) and (max-width:710px){
- #ui #tools button{width:25px}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:740px),(max-height:460px) and (max-width:740px){
+ #ui #tools #hubBtn{width:28px;padding:0;font-size:0;gap:0}
+ #ui #tools button{width:26px}
+ #ui nav button{padding:0 6px;font-size:11px}
+ #ui header b{font-size:13.5px}
+ #ui #search{padding:0 6px;font-size:11px}
+ #ui #search svg{display:none}
  #ui #controls button{padding:0 8px;font-size:11.5px;height:32px}
 }
 @media(max-height:470px) and (orientation:landscape){
@@ -466,19 +477,26 @@ body.sim-landscape #choices span:before{width:auto;height:100%}
 body.sim-landscape #choices strong{align-self:center;font-size:16px;margin:4px 0 1px}
 body.sim-landscape #choices small{align-self:center;font-size:11px}
 body.sim-landscape #picker footer{margin-top:12px}
-body.sim-landscape #ui{--edge-l:max(14px,env(safe-area-inset-top));--edge-r:max(14px,env(safe-area-inset-bottom));--edge:var(--edge-l);--gap:8px}
-body.sim-landscape #ui header.panel{left:var(--edge-l);padding:3px 6px;gap:5px;flex-direction:row;align-items:center;height:36px}
-body.sim-landscape #ui nav{right:var(--edge-r);flex-direction:row;align-items:center;gap:5px}
+body.sim-landscape #ui{--edge-l:max(14px,env(safe-area-inset-top));--edge-r:max(14px,env(safe-area-inset-bottom));--edge:var(--edge-l);--gap:max(8px,env(safe-area-inset-right))}
+body.sim-landscape #ui header.panel{left:var(--edge-l);top:var(--gap);padding:3px 6px;gap:5px;flex-direction:row;align-items:center;height:36px}
+body.sim-landscape #ui nav{right:var(--edge-r);top:var(--gap);flex-direction:row;align-items:center;gap:5px}
 body.sim-landscape #ui nav .panel{padding:3px;gap:2px;height:36px}
 body.sim-landscape #ui nav button{height:28px;padding:0 8px;font-size:11.5px}
 body.sim-landscape #ui #mode svg{display:none}
-body.sim-landscape #ui #tools{flex-direction:row;flex-wrap:nowrap}
-body.sim-landscape #ui #toolsMoreBtn{display:none}
-body.sim-landscape #ui #toolsMoreMenu{display:contents}
+body.sim-landscape #ui #tools{position:relative;flex-direction:row;flex-wrap:nowrap;gap:2px;padding:3px;max-width:none}
 body.sim-landscape #ui #tools button{width:28px;height:28px;padding:0}
-body.sim-landscape #ui header>span,body.sim-landscape #ui header small,body.sim-landscape #ui #mini,body.sim-landscape #ui #place{display:none}
+body.sim-landscape #ui #tools svg{width:16px;height:16px}
+body.sim-landscape #ui #tools #hubBtn{width:auto;height:28px;padding:0 8px;font-size:11px;gap:3px;border-radius:9px}
+body.sim-landscape #ui #toolsMoreBtn{display:flex}
+body.sim-landscape #ui #toolsMoreMenu{display:none}
+body.sim-landscape #ui #tools.more-open #toolsMoreMenu{display:flex;flex-wrap:wrap;position:absolute;top:calc(100% + 6px);right:0;width:168px;padding:6px;gap:4px;background:#fffef8fa;border:1px solid #ffffffad;border-radius:14px;box-shadow:0 8px 24px rgba(16,42,36,.24);z-index:20}
+body.sim-landscape #ui #tools.more-open #toolsMoreMenu button{width:34px;height:34px}
+body.sim-landscape #ui header>span,body.sim-landscape #ui header small,body.sim-landscape #ui #place{display:none}
+body.sim-landscape #ui.walking #mini{display:block!important;width:58px;top:calc(var(--gap) + 42px);right:var(--edge-r);bottom:auto;border-width:3px}
+body.sim-landscape #ui:not(.walking) #mini,body.sim-landscape #ui.in-game #mini,body.sim-landscape #ui.in-302 #mini,body.sim-landscape #ui.in-315 #mini,body.sim-landscape #ui.has-roombar #mini{display:none!important}
 body.sim-landscape #ui header b{font-size:15px;letter-spacing:1px}
 body.sim-landscape #ui #search{margin:0;width:auto;height:28px;padding:0 8px;font-size:12px}
+body.sim-landscape #ui #search svg{display:block;width:14px;height:14px}
 body.sim-landscape #ui #stick{bottom:14px;left:calc(var(--edge-l) + 6px);width:82px;height:82px}
 body.sim-landscape #ui #stick div{width:32px;height:32px}
 body.sim-landscape #ui #controls,body.sim-landscape #ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge-r);bottom:12px;max-width:calc(var(--sim-w,100vh) - 130px);transform:none;gap:4px}
@@ -649,28 +667,28 @@ body.sim-landscape #chalkInput{height:64px;padding:6px 9px}
  #ui.walking #stick,#ui.walking #mSprint,#ui.walking #mobileActions{bottom:max(18px,env(safe-area-inset-bottom))}
 }
 @media(max-width:460px){
- #ui{--edge:10px;--gap:12px}
- #ui header.panel{padding:3px 4px;gap:3px;flex-direction:row;align-items:center;height:38px}
- #ui header>span,#ui header small{display:none}
- #ui header b{font-size:11.5px;letter-spacing:0;white-space:nowrap}
- #ui #search{margin:0;width:auto;height:28px;padding:0 5px;font-size:10px;gap:2px}
- #ui #search svg{display:none}
- #ui nav{flex-direction:row;align-items:center;gap:3px;top:var(--gap);right:var(--edge)}
- #ui nav .panel{padding:3px;gap:1px;height:38px}
- #ui nav button{height:30px;font-size:10.5px;padding:0 4px;gap:2px}
- #ui #mode svg{display:none}
- #ui #tools{position:relative;flex-wrap:nowrap;max-width:none;padding:3px;gap:1px}
- #ui #tools button{width:23px;height:30px;padding:0}
- #ui #tools #hubBtn{width:23px;height:30px;padding:0;font-size:0;gap:0;border-radius:8px}
- #ui #tools svg{width:14px;height:14px}
- #ui #toolsMoreBtn{display:flex}
- #ui #toolsMoreMenu{display:none}
- #ui #tools.more-open #toolsMoreMenu{display:flex;flex-wrap:wrap;position:absolute;top:calc(100% + 6px);right:0;width:168px;padding:6px;gap:4px;background:#fffef8fa;border:1px solid #ffffffad;border-radius:14px;box-shadow:0 8px 24px rgba(16,42,36,.24);z-index:20}
- #ui #tools.more-open #toolsMoreMenu button{width:34px;height:34px}
- #ui #schedule{top:calc(var(--gap) + 46px);padding:3px}
- #ui.walking #mini{width:70px;top:calc(var(--gap) + 46px)}
- #ui #tip,#ui.in-game #tip{top:calc(var(--gap) + 86px);left:var(--edge);right:auto;transform:none;max-width:calc(100vw - 98px);padding:6px 11px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
- #ui.has-shard #tip{display:none!important}
+ body:not(.sim-landscape) #ui{--edge:10px;--gap:12px}
+ body:not(.sim-landscape) #ui header.panel{padding:3px 4px;gap:3px;flex-direction:row;align-items:center;height:38px}
+ body:not(.sim-landscape) #ui header>span,body:not(.sim-landscape) #ui header small{display:none}
+ body:not(.sim-landscape) #ui header b{font-size:11.5px;letter-spacing:0;white-space:nowrap}
+ body:not(.sim-landscape) #ui #search{margin:0;width:auto;height:28px;padding:0 5px;font-size:10px;gap:2px}
+ body:not(.sim-landscape) #ui #search svg{display:none}
+ body:not(.sim-landscape) #ui nav{flex-direction:row;align-items:center;gap:3px;top:var(--gap);right:var(--edge)}
+ body:not(.sim-landscape) #ui nav .panel{padding:3px;gap:1px;height:38px}
+ body:not(.sim-landscape) #ui nav button{height:30px;font-size:10.5px;padding:0 4px;gap:2px}
+ body:not(.sim-landscape) #ui #mode svg{display:none}
+ body:not(.sim-landscape) #ui #tools{position:relative;flex-wrap:nowrap;max-width:none;padding:3px;gap:1px}
+ body:not(.sim-landscape) #ui #tools button{width:23px;height:30px;padding:0}
+ body:not(.sim-landscape) #ui #tools #hubBtn{width:23px;height:30px;padding:0;font-size:0;gap:0;border-radius:8px}
+ body:not(.sim-landscape) #ui #tools svg{width:14px;height:14px}
+ body:not(.sim-landscape) #ui #toolsMoreBtn{display:flex}
+ body:not(.sim-landscape) #ui #toolsMoreMenu{display:none}
+ body:not(.sim-landscape) #ui #tools.more-open #toolsMoreMenu{display:flex;flex-wrap:wrap;position:absolute;top:calc(100% + 6px);right:0;width:168px;padding:6px;gap:4px;background:#fffef8fa;border:1px solid #ffffffad;border-radius:14px;box-shadow:0 8px 24px rgba(16,42,36,.24);z-index:20}
+ body:not(.sim-landscape) #ui #tools.more-open #toolsMoreMenu button{width:34px;height:34px}
+ body:not(.sim-landscape) #ui #schedule{top:calc(var(--gap) + 46px);padding:3px}
+ body:not(.sim-landscape) #ui.walking #mini{width:70px;top:calc(var(--gap) + 46px)}
+ body:not(.sim-landscape) #ui #tip,body:not(.sim-landscape) #ui.in-game #tip{top:calc(var(--gap) + 86px);left:var(--edge);right:auto;transform:none;max-width:calc(100vw - 98px);padding:6px 11px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+ body:not(.sim-landscape) #ui.has-shard #tip{display:none!important}
 }
 @media(max-width:420px){
  #ui.walking #stick{left:10px;width:82px;height:82px}
@@ -703,8 +721,6 @@ body.sim-landscape #chalkInput{height:64px;padding:6px 9px}
  #ui.walking #mFlyDown{right:54px;bottom:54px;width:36px;height:36px}
  #ui.walking #mInteract{bottom:104px;height:32px;padding:0 11px;font-size:11px}
 }
-body.sim-landscape #ui #toolsMoreBtn{display:none}
-body.sim-landscape #ui #toolsMoreMenu{display:contents}
 body.sim-landscape #ui #schedule{top:50px}
 body.sim-landscape #ui #tip{top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(var(--sim-w,100vh) - 360px))}
 body.sim-landscape #ui.walking #stick{display:grid;bottom:14px;left:calc(var(--edge-l,14px) + 6px);width:82px;height:82px}
@@ -714,7 +730,7 @@ body.sim-landscape #ui.walking #mobileActions{display:block;position:fixed;right
 body.sim-landscape #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 11.5px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 12px rgba(5,22,20,.38)}
 body.sim-landscape #ui.walking #mJump{right:0;bottom:0;width:52px;height:52px;font-size:14px;background:rgba(19,100,82,.82)}
 body.sim-landscape #ui.walking #mView{right:60px;bottom:4px;width:40px;height:40px;font-size:11px}
-body.sim-landscape #ui.walking #mRide,#ui.walking #mSoar{right:108px;bottom:8px;width:40px;height:40px;font-size:11px}
+body.sim-landscape #ui.walking #mRide,body.sim-landscape #ui.walking #mSoar{right:108px;bottom:8px;width:40px;height:40px;font-size:11px}
 body.sim-landscape #ui.walking #mLaugh{right:104px;bottom:54px;width:38px;height:38px;font-size:10.5px}
 body.sim-landscape #ui.walking #mFlyUp{right:6px;bottom:60px;width:36px;height:36px;font-size:15px}
 body.sim-landscape #ui.walking #mFlyDown{right:54px;bottom:54px;width:36px;height:36px;font-size:15px}

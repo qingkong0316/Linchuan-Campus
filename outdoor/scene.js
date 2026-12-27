@@ -44,7 +44,7 @@ async function saveCachedModel(url,cacheName,chunks){
  }catch{}
 }
 export async function unpack(s,onProgress){
- if(typeof s!=='string'){
+ if(typeof s!=='string'&&!(s instanceof ArrayBuffer)&&!ArrayBuffer.isView(s)){
   const response=await s
   if(!response.ok)throw Error('Model download failed')
   const fromCache=!!window.__campusHit
@@ -70,7 +70,9 @@ export async function unpack(s,onProgress){
   return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  }
  let bytes
- if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(s)
+ if(s instanceof ArrayBuffer)bytes=new Uint8Array(s)
+ else if(ArrayBuffer.isView(s))bytes=new Uint8Array(s.buffer,s.byteOffset,s.byteLength)
+ else if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(s)
  else{
   const binary=atob(s)
   bytes=new Uint8Array(binary.length)
@@ -1010,9 +1012,14 @@ export async function makeScene(canvas,onStage){
    sleeves.visible=altitude<65
   }}
  }
+ const yieldFrame=()=>new Promise(r=>requestAnimationFrame(r))
+ onStage?.('forest');await yieldFrame()
  const forest=buildForest(plan.tree_list)
+ onStage?.('classrooms');await yieldFrame()
  const classrooms=buildClassrooms(scene,plan.classrooms,pillars)
+ onStage?.('hall');await yieldFrame()
  const hall=buildHall(scene,plan.hallRails)
+ onStage?.('realism');await yieldFrame()
  const realism=buildCampusRealism(scene,{plan,reflectiveMats})
  // Signs face south, towards the entrances.
  function venueSign(text,x,y,z,w,h,bg){

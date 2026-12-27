@@ -39,11 +39,11 @@ function ensureExtraStyles(){
  const s=document.createElement('style')
  s.id='lc-extra-game-style'
  s.textContent=`
-#lcLaneRow[hidden],#lcQuizModal[hidden]{display:none!important}
+#lcLaneRow[hidden],#lcQuizModal[hidden],#lcQuizModal [hidden]{display:none!important}
 #lcLaneRow{display:flex;gap:5px;justify-content:center;flex-wrap:nowrap}
 #lcLaneRow button.gh-lane{flex:1;min-width:0;height:28px;padding:0 4px;border-radius:8px;border:1px solid rgba(255,232,162,.32);background:rgba(255,255,255,.1);color:#eefaf6;font:600 11.5px/1 "Microsoft YaHei",sans-serif;cursor:pointer;white-space:nowrap}
 #lcLaneRow button.gh-lane.active{background:linear-gradient(135deg,#e2a93b,#f6d268);color:#18322b;border-color:#fff2bd;font-weight:700}
-#lcQuizModal{position:fixed;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,22,19,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#lcQuizModal{position:fixed;inset:0;z-index:42;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,22,19,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #lcQuizModal .qz-card{width:min(540px,94vw);max-height:90vh;overflow:auto;background:linear-gradient(160deg,rgba(15,44,40,.96),rgba(24,62,54,.95));border:1.5px solid rgba(246,210,104,.58);border-radius:18px;padding:16px 18px;color:#fffef6;box-shadow:0 18px 46px rgba(0,0,0,.48);font-family:"Microsoft YaHei",sans-serif}
 #lcQuizModal .qz-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 #lcQuizModal .qz-title{font-size:16px;font-weight:700;color:#ffe28a}
@@ -60,8 +60,9 @@ function ensureExtraStyles(){
 #lcQuizModal button.qz-close{height:32px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,190,180,.4);background:rgba(170,52,44,.75);color:#fffef6;font:700 12px/1 "Microsoft YaHei",sans-serif;cursor:pointer}
 @media(max-width:520px){#lcQuizModal .qz-opts{grid-template-columns:1fr}#lcQuizModal .qz-card{padding:12px 14px}#lcQuizModal .qz-q{font-size:14px}}
 @media(max-height:460px) and (orientation:landscape){#lcQuizModal{padding:8px}#lcQuizModal .qz-card{padding:10px 14px;max-height:94vh}#lcQuizModal .qz-q{margin:4px 0 8px;font-size:13.5px}#lcQuizModal button.qz-opt{padding:7px 10px;font-size:12px}}
-body.sim-landscape #lcQuizModal{padding:8px}
-body.sim-landscape #lcQuizModal .qz-card{padding:10px 14px;max-height:94vh}
+body.sim-landscape #lcQuizModal{position:absolute;inset:0;padding:8px 14px;pointer-events:auto}
+body.sim-landscape #lcQuizModal .qz-card{width:min(540px,calc(var(--sim-w,100vh) - 28px));padding:10px 14px;max-height:calc(var(--sim-h,100vw) - 18px)}
+body.sim-landscape #lcQuizModal .qz-opts{grid-template-columns:1fr 1fr}
 body.sim-landscape #lcQuizModal .qz-q{margin:4px 0 8px;font-size:13.5px}
 body.sim-landscape #lcQuizModal button.qz-opt{padding:7px 10px;font-size:12px}
 `
@@ -230,7 +231,7 @@ function createQuizModal({onAnswer,onNext,onClose}){
    <div class="qz-exp" hidden></div>
    <div class="qz-foot"><span class="qz-meta qz-cheer"></span><div style="display:flex;gap:8px"><button type="button" class="qz-close">退出</button><button type="button" class="qz-btn" hidden>下一题</button></div></div>
   </div>`
-  document.body.appendChild(el)
+  ;(document.getElementById('ui')||document.body).appendChild(el)
  }
  const metaEl=el.querySelector('.qz-head .qz-meta'),qEl=el.querySelector('.qz-q')
  const opts=Array.from(el.querySelectorAll('button.qz-opt'))

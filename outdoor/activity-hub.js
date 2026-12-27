@@ -147,12 +147,15 @@ function injectResponsiveStyles() {
   .lch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .lch-card{padding:9px 10px;gap:6px}
 }
-body.sim-landscape #lcHubModal{padding:6px 10px;align-items:center}
-body.sim-landscape .lch-shell{max-height:95dvh;width:min(820px,100%);border-radius:14px}
+body.sim-landscape #lcHubModal{position:absolute;inset:0;padding:8px 14px;align-items:center;pointer-events:auto}
+body.sim-landscape .lch-shell{max-height:calc(var(--sim-h,100vw) - 16px);width:min(760px,calc(var(--sim-w,100vh) - 28px));border-radius:14px}
 body.sim-landscape .lch-head{padding:7px 13px 6px}
-body.sim-landscape .lch-tabs{padding:5px 13px}
+body.sim-landscape .lch-tabs{padding:5px 13px;gap:5px}
+body.sim-landscape .lch-tab{padding:4px 10px;font-size:11.5px}
 body.sim-landscape .lch-body{padding:9px 12px 12px}
 body.sim-landscape .lch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.sim-landscape .lch-card{padding:9px 10px;gap:6px}
+body.sim-landscape .lch-chip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 `
   document.head.appendChild(st)
 }
@@ -196,7 +199,7 @@ export function createActivityHub({
       <div class="lch-body" id="lchBody"></div>
     </div>
   `
-  document.body.appendChild(modal)
+  ;(document.getElementById('ui') || document.body).appendChild(modal)
 
   const creditsEl = modal.querySelector('#lchCredits')
   const rankEl = modal.querySelector('#lchRank')

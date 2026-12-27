@@ -1,5 +1,7 @@
 const MODEL_CACHE='linchuan-campus-v1'
-const PAGE_CACHE='linchuan-page-v2'
+const PAGE_CACHE='linchuan-page-v5'
+const HASHED_RE=/\/(app|style|plan|walk)\.[a-f0-9]{8}\.(js|css|json|bin)$/i
+const MEDIA_RE=/\/(boy|girl|baby)\.webp$/i
 self.addEventListener('install',()=>self.skipWaiting())
 self.addEventListener('activate',e=>{
  e.waitUntil((async()=>{
@@ -27,6 +29,17 @@ self.addEventListener('fetch',e=>{
      await cache.put(req.url,copy)
     })())
    }
+   return res
+  })())
+  return
+ }
+ if(HASHED_RE.test(url.pathname)||MEDIA_RE.test(url.pathname)){
+  e.respondWith((async()=>{
+   const cache=await caches.open(PAGE_CACHE)
+   const hit=await cache.match(req.url)
+   if(hit)return hit
+   const res=await fetch(req)
+   if(res.ok)cache.put(req.url,res.clone()).catch(()=>{})
    return res
   })())
   return

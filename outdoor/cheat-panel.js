@@ -169,14 +169,14 @@ const CHEAT_CSS_EXT = `
  #lcCheatPanel .cp-btn{height:32px;font-size:11.5px}
  #lcFpsHud{top:96px;left:var(--edge,12px)}
 }
-body.sim-landscape #lcCheatPanel{top:50px;right:12px;left:auto;bottom:10px;width:min(352px,calc(var(--sim-w,100vh) - 24px));max-height:calc(var(--sim-h,100vw) - 60px)}
+body.sim-landscape #lcCheatPanel{position:absolute;top:50px;right:var(--edge-r,12px);left:auto;bottom:10px;width:min(356px,calc(var(--sim-w,100vh) - 24px));max-height:calc(var(--sim-h,100vw) - 60px);pointer-events:auto}
 body.sim-landscape #lcCheatPanel .cp-kbd{display:none}
 body.sim-landscape #lcCheatPanel .cp-head{padding:7px 10px}
 body.sim-landscape #lcCheatPanel .cp-tabs{padding:5px 7px}
 body.sim-landscape #lcCheatPanel .cp-tab{height:30px;font-size:11.5px}
 body.sim-landscape #lcCheatPanel .cp-body{padding:8px 9px 10px;gap:7px}
 body.sim-landscape #lcCheatPanel .cp-btn{height:32px;font-size:11.5px}
-body.sim-landscape #lcFpsHud{top:100px;left:var(--edge-l,12px);padding:4px 8px;font-size:10.5px;max-width:calc(var(--sim-w,100vh) - 24px)}
+body.sim-landscape #lcFpsHud{position:absolute;top:88px;left:var(--edge-l,12px);padding:4px 8px;font-size:10.5px;max-width:calc(var(--sim-w,100vh) - 24px)}
 `
 
 function injectStyles() {

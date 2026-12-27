@@ -84,11 +84,13 @@ function ensureGameStyles(){
  #lcShardCard b{font-size:12px}
  #ui.in-game #tip{display:none!important}
 }
-body.sim-landscape #lcGameHud{top:52px;left:50%;transform:translateX(-50%);height:30px;gap:7px;padding:0 5px 0 10px;font-size:11.5px;max-width:min(380px,calc(100vw - 440px))}
-body.sim-landscape #lcGameDock{bottom:10px;left:50%;transform:translateX(-50%);padding:6px 10px;gap:5px;min-width:min(300px,64vw)}
+body.sim-landscape #lcGameHud{top:52px;left:50%;transform:translateX(-50%);height:30px;gap:7px;padding:0 5px 0 10px;font-size:11.5px;max-width:min(420px,calc(var(--sim-w,100vh) - 24px))}
+body.sim-landscape #lcGameDock{bottom:10px;left:50%;transform:translateX(-50%);padding:6px 10px;gap:5px;min-width:min(300px,60%);max-width:min(460px,calc(var(--sim-w,100vh) - 28px))}
 body.sim-landscape #lcGameDock .gh-meter{height:12px}
 body.sim-landscape #lcGameDock button.gh-primary{height:30px;font-size:12px}
-body.sim-landscape #lcShardCard{left:var(--edge,12px);right:auto;top:96px;bottom:auto;transform:none;max-width:218px;padding:7px 10px;font-size:11.5px;line-height:1.35}
+body.sim-landscape #lcShardCard{left:var(--edge-l,12px);right:auto;top:92px;bottom:auto;transform:none;max-width:236px;padding:7px 10px;font-size:11.5px;line-height:1.35}
+body.sim-landscape #lcShardCard b{font-size:12px;white-space:normal}
+body.sim-landscape #lcShardCard div{white-space:normal}
 body.sim-landscape #ui.in-game #tip{display:none!important}
 `
  document.head.appendChild(s)

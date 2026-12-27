@@ -71,6 +71,14 @@ async function start(){
   }else if(stage==='build'){
    if(loadText)loadText.textContent='正在构建三维校园…'
    if(loadFill)loadFill.style.width='100%'
+  }else if(stage==='forest'){
+   if(loadText)loadText.textContent='正在布置校园林木…'
+  }else if(stage==='classrooms'){
+   if(loadText)loadText.textContent='正在布置教室与15班蜜蜂王…'
+  }else if(stage==='hall'){
+   if(loadText)loadText.textContent='正在布置若士楼礼堂…'
+  }else if(stage==='realism'){
+   if(loadText)loadText.textContent='正在加载南门红榜与双湖锦鲤…'
   }
  }
  const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,realism,light,draw,wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats}]=await Promise.all([
@@ -512,7 +520,7 @@ async function start(){
   if(!(air||cheatFly)&&primary302){interact302(primary302);return}
   interact.triggerPrimary()
  }
- let forceLand=false,pseudoFull=false
+ let forceLand=(()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<=520&&localStorage.getItem('lc-orient')!=='portrait'}catch{return false}})(),pseudoFull=false
  const isCoarse=()=>matchMedia('(pointer:coarse)').matches
  const vpW=()=>Math.round(window.visualViewport?.width||innerWidth)
  const vpH=()=>Math.round(window.visualViewport?.height||innerHeight)
@@ -529,6 +537,7 @@ async function start(){
  let lowFpsSec=0,highFpsSec=0,lastHudAt=0
  function resize(){
   const sim=isSimLand()
+  document.documentElement.classList.remove('boot-land')
   document.body.classList.toggle('sim-landscape',sim)
   const w=viewW(),h=viewH()
   document.documentElement.style.setProperty('--sim-w',w+'px')
@@ -1820,6 +1829,7 @@ async function start(){
   releasePad()
   if(forceLand){
    forceLand=false
+   try{localStorage.setItem('lc-orient','portrait')}catch{}
    try{screen.orientation?.unlock?.()}catch{}
    resize();syncOrientUI();toast('已恢复竖屏')
    return
@@ -1832,6 +1842,7 @@ async function start(){
    return
   }
   forceLand=true
+  try{localStorage.setItem('lc-orient','landscape')}catch{}
   if(fsEl()&&screen.orientation?.lock){
    try{await screen.orientation.lock('landscape')}catch{}
   }
@@ -1944,6 +1955,7 @@ async function start(){
   if(!roomBarToggle)return
   const ui=$('ui'),bar=$('roomBar')
   const barVisible=!!(bar&&!bar.hidden&&!ui.hidden&&!ui.classList.contains('in-game')&&!isOverlayOpen())
+  ui.classList.toggle('has-roombar',barVisible)
   const inRoom=ui.classList.contains('in-302')||ui.classList.contains('in-315')
   const narrow=viewW()<=850||isCoarse()||isSimLand()
   const shouldCollapse=barVisible&&narrow&&inRoom
