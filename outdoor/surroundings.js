@@ -96,28 +96,49 @@ export function buildSurroundings(scene, plan) {
     )
   }
 
-  // Street-front commercial fascia CanvasTexture (colorful signage + recessed glass)
+  // Street-front commercial fascia CanvasTexture (1024x128, world-width tiled in shader)
   const shopCan = document.createElement('canvas')
-  shopCan.width = 512; shopCan.height = 64
+  shopCan.width = 1024; shopCan.height = 128
   const sc = shopCan.getContext('2d')
-  const signCols = ['#c2352c', '#1e5d9e', '#2d8b57', '#d97222', '#263952', '#e8e2d5', '#b53848', '#2f6d80']
+  const signCols = ['#b8322a', '#1d568f', '#287a4e', '#c9671e', '#26384d', '#e5dfd2', '#a63344', '#2a6475']
+  const signText = ['文具书店', '临川小吃', '鲜果茶饮', '校园超市', '复印图文', '烘焙坊', '药房便民', '营养早餐']
   for (let i = 0; i < 8; i++) {
-    sc.fillStyle = '#202b33'
-    sc.fillRect(i * 64, 24, 64, 40)
-    sc.fillStyle = '#536875'
-    sc.fillRect(i * 64 + 4, 28, 56, 32)
-    sc.fillStyle = '#1b242c'
-    sc.fillRect(i * 64 + 14, 32, 36, 28)
-    sc.fillStyle = signCols[(i + 1) % signCols.length]
-    sc.fillRect(i * 64 + 1, 2, 62, 20)
-    sc.fillStyle = 'rgba(255,255,255,0.72)'
-    sc.fillRect(i * 64 + 10, 9, 44, 6)
+    const ox = i * 128
+    sc.fillStyle = '#253038'; sc.fillRect(ox, 44, 128, 84)
+    sc.fillStyle = '#3b4f5c'; sc.fillRect(ox + 6, 52, 116, 72)
+    sc.fillStyle = '#1b262e'; sc.fillRect(ox + 18, 60, 44, 62); sc.fillRect(ox + 68, 60, 42, 46)
+    sc.fillStyle = 'rgba(200,224,236,0.22)'; sc.fillRect(ox + 22, 64, 12, 54); sc.fillRect(ox + 72, 64, 10, 38)
+    sc.fillStyle = '#d4d8da'; sc.fillRect(ox, 42, 128, 4)
+    sc.fillStyle = signCols[i]; sc.fillRect(ox + 2, 4, 124, 36)
+    sc.fillStyle = i === 5 ? '#352b22' : 'rgba(255,252,244,0.92)'
+    sc.font = 'bold 18px "Microsoft YaHei", sans-serif'; sc.textAlign = 'center'; sc.textBaseline = 'middle'
+    sc.fillText(signText[i], ox + 64, 23)
   }
   const shopTex = new T.CanvasTexture(shopCan)
   shopTex.colorSpace = T.SRGBColorSpace
   shopTex.wrapS = T.RepeatWrapping
-  shopTex.repeat.set(3, 1)
+  shopTex.anisotropy = 4
   const shopMat = new T.MeshLambertMaterial({ map: shopTex })
+  shopMat.onBeforeCompile = s => {
+    s.uniforms.uNight = uNight
+    s.vertexShader = 'varying vec3 vWp; varying vec3 vWn;\n' + s.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvec4 wp4=instanceMatrix*vec4(position,1.0);vWp=wp4.xyz;vWn=normalize(mat3(instanceMatrix)*normal);'
+    )
+    s.fragmentShader = 'uniform float uNight; varying vec3 vWp; varying vec3 vWn;\n' + s.fragmentShader.replace(
+      '#include <map_fragment>',
+      `float span = abs(vWn.x) > 0.5 ? vWp.z : vWp.x;
+      vec2 wUv = vec2(span / 32.0, clamp(vMapUv.y, 0.01, 0.99));
+      vec4 sampledDiffuseColor = texture2D( map, wUv );
+      diffuseColor *= sampledDiffuseColor;`
+    ).replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float shopGlow = step(abs(vWn.y), 0.5) * smoothstep(0.35, 0.65, 1.0 - vMapUv.y);
+      totalEmissiveRadiance += vec3(0.92, 0.72, 0.42) * uNight * (0.18 + 0.52 * shopGlow);`
+    )
+  }
+  shopMat.customProgramCacheKey = () => 'surroundings-shop-worlduv'
   const plainMat = new T.MeshLambertMaterial({ color: 0xffffff })
 
   // Buckets for InstancedMeshes
@@ -422,53 +443,87 @@ export function buildSurroundings(scene, plan) {
     const t = i / 17
     pushT(-182 - t * 110, 315 - t * 412, 8.0 + rnd() * 2.2)  // Outer west river bank
   }
-  let setSeason=()=>{},setSnow=()=>{}
+  let setSeason=()=>{},setSnow=()=>{},setThemeCrown=()=>{}
   if (bTrees.length) {
-    const tTrunks = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.26, 1, 7), new T.MeshLambertMaterial({ color: 0x4d3b2c }), bTrees.length)
-    const tCrowns = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ color: 0xffffff }), bTrees.length * 3)
+    const tTrunks = new T.InstancedMesh(new T.CylinderGeometry(0.14, 0.24, 1, 7), new T.MeshLambertMaterial({ color: 0x4d3b2c }), bTrees.length)
+    // Campus-matched 4-card botanical crown geometry (1 instance/tree, same 2 draw calls)
+    const leafCan = document.createElement('canvas'); leafCan.width = leafCan.height = 512
+    const lc = leafCan.getContext('2d')
+    lc.strokeStyle = '#524030'; lc.lineCap = 'round'
+    for (const [dx, dy, w] of [[0, -170, 12], [-78, -118, 8], [82, -122, 8], [-112, -56, 5], [108, -62, 5]]) {
+      lc.lineWidth = w; lc.beginPath(); lc.moveTo(256, 476); lc.quadraticCurveTo(256 + dx * 0.4, 476 + dy * 0.6, 256 + dx, 304 + dy * 0.6); lc.stroke()
+    }
+    const tones = ['#90a68b', '#aebfa4', '#ccd8be', '#e5ebd8']
+    for (let j = 0; j < 420; j++) {
+      const a = rnd() * Math.PI * 2, rad = Math.pow(rnd(), 0.58)
+      const lx = 256 + Math.cos(a) * rad * 206 + (rnd() - 0.5) * 20
+      const ly = 216 + Math.sin(a) * rad * 176 + (rnd() - 0.5) * 18
+      if (ly > 406 || ly < 28 || lx < 22 || lx > 490) continue
+      lc.fillStyle = tones[Math.min(3, Math.max(0, Math.floor((1 - ly / 420) * 3.2 + rnd() * 0.9)))]
+      lc.save(); lc.translate(lx, ly); lc.rotate(rnd() * Math.PI)
+      lc.beginPath(); lc.ellipse(0, 0, 13 + rnd() * 18, 7 + rnd() * 11, 0, 0, Math.PI * 2); lc.fill(); lc.restore()
+    }
+    const leafTex = new T.CanvasTexture(leafCan); leafTex.colorSpace = T.SRGBColorSpace; leafTex.anisotropy = 4
+    const pos = [], norm = [], uvs = [], idx = []
+    for (let j = 0; j < 4; j++) {
+      const th = j * Math.PI / 4, cs = Math.cos(th), sn = Math.sin(th), st = pos.length / 3
+      const pitch = j % 2 === 0 ? 0.20 : -0.22
+      for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        const tx = (a - 0.5) * 0.92, tz = (b - 0.35) * 0.92 * pitch, ty = 0.20 + b * 0.80
+        const vx = cs * tx + tz * sn, vz = -sn * tx + tz * cs
+        pos.push(vx, ty, vz)
+        const nLen = Math.hypot(vx, ty - 0.58, vz) || 1
+        norm.push(vx / nLen, (ty - 0.58) / nLen, vz / nLen)
+        uvs.push(a, b)
+      }
+      idx.push(st, st + 1, st + 2, st, st + 2, st + 3)
+    }
+    const crownGeo = new T.BufferGeometry()
+    crownGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    crownGeo.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
+    crownGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
+    crownGeo.setIndex(idx)
+    const crownMat = new T.MeshLambertMaterial({ map: leafTex, alphaTest: 0.38, side: T.DoubleSide, color: 0xffffff })
+    const tCrowns = new T.InstancedMesh(crownGeo, crownMat, bTrees.length)
     const dummy = new T.Object3D(), col = new T.Color()
-    const greens = [0x315f34, 0x43743b, 0x2c5633, 0x568743]
+    const greens = [0x3d6e3f, 0x4e8246, 0x35643c, 0x5f914c]
     bTrees.forEach(({ x, z, h }, i) => {
-      dummy.position.set(x, h * 0.28, z); dummy.scale.set(1, h * 0.56, 1); dummy.updateMatrix()
+      dummy.position.set(x, h * 0.28, z); dummy.rotation.set(0, i * 1.7, 0); dummy.scale.set(1, h * 0.56, 1); dummy.updateMatrix()
       tTrunks.setMatrixAt(i, dummy.matrix)
-      const offsets = [[0, 0.72, 0, 0.34, 0.27], [-0.17, 0.65, 0.14, 0.25, 0.22], [0.16, 0.68, -0.14, 0.24, 0.21]]
-      offsets.forEach(([ox, oy, oz, sr, sy], k) => {
-        dummy.position.set(x + h * ox, h * oy, z + h * oz)
-        dummy.scale.set(h * sr, h * sy, h * sr)
-        dummy.updateMatrix()
-        tCrowns.setMatrixAt(i * 3 + k, dummy.matrix)
-        tCrowns.setColorAt(i * 3 + k, col.setHex(greens[(i + k) % greens.length]))
-      })
+      const w = h * (0.90 + (i % 5) * 0.04)
+      dummy.position.set(x, 0, z); dummy.rotation.set(0, i * 2.1, 0); dummy.scale.set(w, h, w); dummy.updateMatrix()
+      tCrowns.setMatrixAt(i, dummy.matrix)
+      tCrowns.setColorAt(i, col.setHex(greens[i % greens.length]))
     })
-    const crowns=tCrowns.instanceMatrix.array.slice()
+    const crowns = tCrowns.instanceMatrix.array.slice()
     let bare
-    setSeason=season=>{
-      const winter=season==='winter'
-      if(winter&&!bare){
-        bare=winterBranches(bTrees.filter((_,i)=>i%3).map(({x,z,h})=>[x,z,h]))
+    setSeason = season => {
+      const winter = season === 'winter'
+      if (winter && !bare) {
+        bare = winterBranches(bTrees.filter((_, i) => i % 3).map(({ x, z, h }) => [x, z, h]))
         group.add(bare.mesh)
       }
-      if(bare)bare.mesh.visible=winter
-      const colors=season==='autumn'?[0xa46528,0xce912e,0xb65021,0xe8bd57]:
-        season==='summer'?[0x28572c,0x366931,0x1d492c,0x467735]:greens
+      if (bare) bare.mesh.visible = winter
+      const colors = season === 'autumn' ? [0xb57232, 0xd89b38, 0xc25c28, 0xedc462] :
+        season === 'summer' ? [0x336337, 0x42763c, 0x2a5837, 0x528540] : greens
       tCrowns.instanceMatrix.array.set(crowns)
-      for(let i=0;i<tCrowns.count;i++){
-        const tree=Math.floor(i/3)
-        if(winter&&tree%3)tCrowns.instanceMatrix.array.fill(0,i*16,i*16+16)
-        tCrowns.setColorAt(i,col.setHex((tree%3?colors:greens)[(tree+i%3)%4]))
+      for (let i = 0; i < tCrowns.count; i++) {
+        if (winter && i % 3) tCrowns.instanceMatrix.array.fill(0, i * 16, i * 16 + 16)
+        tCrowns.setColorAt(i, col.setHex((i % 3 ? colors : greens)[i % 4]))
       }
-      tCrowns.instanceMatrix.needsUpdate=tCrowns.instanceColor.needsUpdate=true
+      tCrowns.instanceMatrix.needsUpdate = tCrowns.instanceColor.needsUpdate = true
     }
-    setSnow=amount=>{
-      if(!bare?.mesh.visible)return
+    setSnow = amount => {
+      if (!bare?.mesh.visible) return
       bare.frost(amount)
-      const snow=new T.Color(0xd8e2ed)
-      for(let i=0;i<tCrowns.count;i+=9)for(let j=0;j<3;j++){
-        tCrowns.setColorAt(i+j,col.setHex(greens[(i/3+j)%4]).lerp(snow,amount*(j?.34:.66)))
+      const snow = new T.Color(0xd8e2ed)
+      for (let i = 0; i < tCrowns.count; i += 3) {
+        tCrowns.setColorAt(i, col.setHex(greens[i % 4]).lerp(snow, amount * 0.56))
       }
-      tCrowns.instanceColor.needsUpdate=true
+      tCrowns.instanceColor.needsUpdate = true
     }
     group.add(tTrunks, tCrowns)
+    setThemeCrown = i => crownMat.color.set([0xffffff, 0xffd9b0, 0x7c90a4][i])
   }
 
   return {
@@ -477,6 +532,7 @@ export function buildSurroundings(scene, plan) {
       uNight.value = i === 2 ? 1.0 : i === 1 ? 0.28 : 0.0
       lbMat.emissiveIntensity = i === 2 ? 0.78 : i === 1 ? 0.35 : 0.12
       bsLightMat.emissiveIntensity = i === 2 ? 1.15 : i === 1 ? 0.45 : 0.15
+      setThemeCrown(i)
     },
   }
 }

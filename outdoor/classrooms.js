@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {createBeeKing} from './bee-king.js'
 
 const BOOK_PAL=['#3b6998','#c2524a','#447d58','#d19d3e','#6a588a','#e0dbd0','#2f4961','#c97343','#4d898e','#9c4d66']
 
@@ -72,8 +73,7 @@ function makeSlideLeftTex(){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
-function makeSlideRightTex(){
- const c=document.createElement('canvas');c.width=512;c.height=384
+function drawSlideRight(c,opts={}){
  const x=c.getContext('2d')
  const g=x.createLinearGradient(0,0,512,384)
  g.addColorStop(0,'#24523b');g.addColorStop(.52,'#2f6549');g.addColorStop(1,'#214b36')
@@ -81,6 +81,35 @@ function makeSlideRightTex(){
  for(let i=0;i<24;i++){
   x.fillStyle=`rgba(238,246,238,${0.022+(i%4)*0.012})`
   x.fillRect(18+(i*47)%430,22+(i*53)%315,72+(i%3)*24,26)
+ }
+ const days=opts.countdownDays
+ if(typeof days==='number'&&Number.isFinite(days)&&days>=0){
+  x.save()
+  x.strokeStyle='rgba(255,224,132,0.72)';x.lineWidth=2
+  x.strokeRect(326,20,164,44)
+  x.fillStyle='rgba(255,232,148,0.95)';x.font='bold 20px "Microsoft YaHei",sans-serif'
+  x.textAlign='center';x.textBaseline='middle'
+  x.fillText(`距高考 ${Math.round(days)} 天`,408,42)
+  x.restore()
+ }
+ const custom=(opts.text||'').trim()
+ if(custom){
+  x.fillStyle='rgba(255,236,160,0.88)';x.font='bold 22px "Microsoft YaHei",sans-serif'
+  x.fillText('九班 · 青春留言板',36,48)
+  x.strokeStyle='rgba(242,248,238,0.36)';x.lineWidth=1.8
+  x.beginPath();x.moveTo(32,68);x.lineTo(312,68);x.stroke()
+  x.fillStyle='rgba(246,251,242,0.92)';x.font='23px "Microsoft YaHei",sans-serif'
+  const lines=[],maxW=436
+  for(const raw of custom.split(/\r?\n/)){
+   let cur=''
+   for(const ch of raw){
+    if(x.measureText(cur+ch).width>maxW&&cur){lines.push(cur);cur=ch}
+    else cur+=ch
+   }
+   lines.push(cur)
+  }
+  lines.slice(0,7).forEach((ln,i)=>x.fillText(ln,38,112+i*38))
+  return
  }
  x.fillStyle='rgba(242,248,238,0.74)';x.font='21px "Microsoft YaHei",sans-serif'
  x.fillText('鲜花 · 孤勇者',48,66)
@@ -94,17 +123,41 @@ function makeSlideRightTex(){
  x.beginPath()
  for(let t=-70;t<=70;t+=5){const px=152+t,py=316-(t*t)/95;t===-70?x.moveTo(px,py):x.lineTo(px,py)}
  x.stroke()
+}
+
+function makeSlideRightTex(opts){
+ const c=document.createElement('canvas');c.width=512;c.height=384
+ drawSlideRight(c,opts)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
-function makeMultimediaTex(mode=1){
- const c=document.createElement('canvas');c.width=768;c.height=512
+function formatClockMin(minute){
+ const m=((Math.floor(minute)%1440)+1440)%1440
+ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+}
+function describeClassPhase(minute,phase){
+ if(phase){
+  const map={morning:'早读时间',class:'上课中',break:'课间休息',lunch:'午休时间',afterschool:'放学后',evening:'晚自习'}
+  if(map[phase])return map[phase]
+ }
+ if(minute<480)return '早读时间'
+ if(minute>=720&&minute<840)return '午休时间'
+ if(minute>=1050&&minute<1140)return '课外活动'
+ if(minute>=1140)return '晚自习'
+ const idx=Math.floor((minute-480)/50)+1,inSlot=(minute-480)%50
+ return inSlot<40?`第 ${idx} 节 · 上课中`:'课间十分钟'
+}
+
+function drawMultimedia(c,mode=1,opts={}){
  const x=c.getContext('2d')
+ const timeStr=opts.minute!=null?formatClockMin(opts.minute):(mode===2?'07:30':'10:25')
+ const statusStr=opts.minute!=null?describeClassPhase(opts.minute,opts.phase):(mode===2?'早读时间':'第三节')
+ const days=typeof opts.countdownDays==='number'&&opts.countdownDays>=0?Math.round(opts.countdownDays):168
  if(mode===0){
   x.fillStyle='#0c1118';x.fillRect(0,0,768,512)
   x.fillStyle='#14181e';x.fillRect(0,488,768,24)
   x.fillStyle='#ef4444';x.fillRect(736,497,8,6)
-  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+  return
  }
  if(mode===2){
   const bg=x.createLinearGradient(0,0,768,512)
@@ -112,9 +165,9 @@ function makeMultimediaTex(mode=1){
   x.fillStyle=bg;x.fillRect(0,0,768,512)
   x.fillStyle='rgba(255,255,255,0.08)';x.fillRect(0,0,768,44)
   x.fillStyle='#ffe28a';x.font='bold 20px "Microsoft YaHei",sans-serif'
-  x.fillText('九班 · 智慧课堂互动屏',22,29)
+  x.fillText(`九班 · 智慧课堂 (${statusStr})`,22,29)
   x.fillStyle='#9fc4ee';x.font='16px "Microsoft YaHei",sans-serif'
-  x.fillText('距高考 168 天',618,29)
+  x.fillText(`距高考 ${days} 天`,618,29)
   x.fillStyle='rgba(250,247,238,0.96)';x.fillRect(46,72,676,356)
   x.fillStyle='#1d4b3b';x.fillRect(46,72,676,58)
   x.fillStyle='#ffffff';x.font='bold 28px "Microsoft YaHei",sans-serif';x.textAlign='center'
@@ -125,10 +178,10 @@ function makeMultimediaTex(mode=1){
   const tasks=['1. 语文：《赤壁赋》《琵琶行》背诵抽查','2. 数学：导数压轴题综合演练（P78）','3. 英语：高频词汇 50 个 + 读后续写讲评','4. 理综：限时 45 分钟选择题专项训练']
   tasks.forEach((ln,i)=>x.fillText(ln,82,222+i*48))
   x.fillStyle='#0c1118';x.fillRect(0,446,768,42)
-  x.fillStyle='#cfd8e4';x.font='15px sans-serif';x.fillText('九班  WiFi  07:30',612,472)
+  x.fillStyle='#cfd8e4';x.font='15px sans-serif';x.fillText(`九班  WiFi  ${timeStr}`,612,472)
   x.fillStyle='#14181e';x.fillRect(0,488,768,24)
   x.fillStyle='#39e56a';x.fillRect(736,497,8,6)
-  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+  return
  }
  // Deep navy-slate interactive smartboard OS background
  const bg=x.createLinearGradient(0,0,768,512)
@@ -138,8 +191,9 @@ function makeMultimediaTex(mode=1){
  x.fillStyle='rgba(255,255,255,0.08)';x.fillRect(0,0,768,40)
  x.fillStyle='#dbe9fa';x.font='bold 18px "Microsoft YaHei",sans-serif'
  x.fillText('临川一中智慧课堂 · 多媒体教学系统',20,26)
- x.fillStyle='#9fc4ee';x.font='15px "Microsoft YaHei",sans-serif'
- x.fillText('2026-12-21  星期一  第三节',532,25)
+ x.fillStyle='#9fc4ee';x.font='15px "Microsoft YaHei",sans-serif';x.textAlign='right'
+ x.fillText(`${timeStr}  ·  ${statusStr}`,746,25)
+ x.textAlign='left'
  // Center presentation slide area
  x.fillStyle='rgba(246,249,252,0.95)';x.fillRect(46,64,616,356)
  x.fillStyle='#1f4b7d';x.fillRect(46,64,616,48)
@@ -179,7 +233,7 @@ function makeMultimediaTex(mode=1){
  ;['#e8b048','#58c07c','#e46b5c','#9ab3cc','#b884e0'].forEach((col,i)=>{
   x.fillStyle=col;x.fillRect(64+i*40,458,20,18)
  })
- x.fillStyle='#cfd8e4';x.font='15px sans-serif';x.fillText('WiFi  10:25',674,472)
+ x.fillStyle='#cfd8e4';x.font='15px sans-serif';x.fillText(`WiFi  ${timeStr}`,674,472)
  // Bottom slim integrated speaker bezel bar with green power LED
  x.fillStyle='#14181e';x.fillRect(0,488,768,24)
  x.fillStyle='#39e56a';x.fillRect(736,497,8,6)
@@ -191,6 +245,11 @@ function makeMultimediaTex(mode=1){
  sheen.addColorStop(.72,'rgba(255,255,255,0.06)')
  sheen.addColorStop(1,'rgba(255,255,255,0)')
  x.fillStyle=sheen;x.fillRect(0,0,768,488)
+}
+
+function makeMultimediaTex(mode=1,opts){
+ const c=document.createElement('canvas');c.width=768;c.height=512
+ drawMultimedia(c,mode,opts)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
@@ -219,13 +278,32 @@ function makeRearBoardTex(){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
-function makeBannerTex(){
- const c=document.createElement('canvas');c.width=1024;c.height=128
+function drawClockDial(x,cx,cy,r,minute){
+ const m=((Math.floor(minute??615)%720)+720)%720
+ const hAng=(m/720)*Math.PI*2-Math.PI/2
+ const mAng=((m%60)/60)*Math.PI*2-Math.PI/2
+ x.save()
+ x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle='#fafaf8';x.fill()
+ x.lineWidth=Math.max(3,r*.11);x.strokeStyle='#3d4248';x.stroke()
+ x.strokeStyle='#4a4e54';x.lineWidth=Math.max(1.5,r*.045)
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6
+  x.beginPath();x.moveTo(cx+Math.cos(a)*r*.78,cy+Math.sin(a)*r*.78)
+  x.lineTo(cx+Math.cos(a)*r*.91,cy+Math.sin(a)*r*.91);x.stroke()
+ }
+ x.lineCap='round';x.strokeStyle='#1d2228'
+ x.lineWidth=Math.max(2.4,r*.085)
+ x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(hAng)*r*.52,cy+Math.sin(hAng)*r*.52);x.stroke()
+ x.lineWidth=Math.max(1.8,r*.055)
+ x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(mAng)*r*.74,cy+Math.sin(mAng)*r*.74);x.stroke()
+ x.beginPath();x.arc(cx,cy,Math.max(2.2,r*.07),0,Math.PI*2);x.fillStyle='#c9221e';x.fill()
+ x.restore()
+}
+
+function drawBanner(c,minute=615){
  const x=c.getContext('2d')
  x.fillStyle='#edeae2';x.fillRect(0,0,1024,128)
- x.beginPath();x.arc(72,64,34,0,Math.PI*2);x.fillStyle='#fafaf8';x.fill();x.lineWidth=4;x.strokeStyle='#4a4c4e';x.stroke()
- x.strokeStyle='#222';x.lineWidth=3
- x.beginPath();x.moveTo(72,64);x.lineTo(72,42);x.moveTo(72,64);x.lineTo(90,68);x.stroke()
+ drawClockDial(x,72,64,34,minute)
  const leftChars=['崇','德','求','实'],rightChars=['博','学','创','新']
  x.textAlign='center';x.textBaseline='middle';x.font='bold 48px "Microsoft YaHei",sans-serif'
  const drawTile=(cx,ch)=>{
@@ -244,6 +322,38 @@ function makeBannerTex(){
  }
  star(fx+22,fy+24,11,0)
  star(fx+42,fy+12,4,.4);star(fx+49,fy+22,4,.7);star(fx+47,fy+34,4,0);star(fx+40,fy+42,4,-.4)
+}
+
+function makeBannerTex(minute=615){
+ const c=document.createElement('canvas');c.width=1024;c.height=128
+ drawBanner(c,minute)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+}
+
+function drawWallClock(c,minute=615){
+ const x=c.getContext('2d')
+ x.clearRect(0,0,256,256)
+ drawClockDial(x,128,128,116,minute)
+ x.fillStyle='#303841';x.font='bold 24px sans-serif';x.textAlign='center';x.textBaseline='middle'
+ x.fillText(formatClockMin(minute),128,176)
+}
+
+function makeSunbeamTex(){
+ const c=document.createElement('canvas');c.width=128;c.height=256
+ const x=c.getContext('2d')
+ const vg=x.createLinearGradient(0,0,0,256)
+ vg.addColorStop(0,'rgba(255,248,224,0.0)')
+ vg.addColorStop(.12,'rgba(255,244,208,0.85)')
+ vg.addColorStop(.55,'rgba(255,238,192,0.36)')
+ vg.addColorStop(1,'rgba(255,232,178,0.0)')
+ x.fillStyle=vg;x.fillRect(0,0,128,256)
+ x.globalCompositeOperation='destination-in'
+ const hg=x.createLinearGradient(0,0,128,0)
+ hg.addColorStop(0,'rgba(0,0,0,0)')
+ hg.addColorStop(.22,'rgba(0,0,0,1)')
+ hg.addColorStop(.78,'rgba(0,0,0,1)')
+ hg.addColorStop(1,'rgba(0,0,0,0)')
+ x.fillStyle=hg;x.fillRect(0,0,128,256)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
@@ -270,6 +380,93 @@ function makeClass302PlaqueTex(){
  x.textAlign='center';x.textBaseline='middle'
  x.fillStyle='#f8faf8';x.font='bold 66px "Microsoft YaHei",sans-serif'
  x.fillText('九班',192,84)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+}
+
+function makeClass315PlaqueTex(){
+ const c=document.createElement('canvas');c.width=512;c.height=176
+ const x=c.getContext('2d')
+ const bg=x.createLinearGradient(0,0,512,176)
+ bg.addColorStop(0,'#1b4536');bg.addColorStop(1,'#16382c')
+ x.fillStyle=bg;x.fillRect(0,0,512,176)
+ x.strokeStyle='#f4c542';x.lineWidth=8;x.strokeRect(8,8,496,160)
+ x.strokeStyle='rgba(255,236,166,0.55)';x.lineWidth=2;x.strokeRect(18,18,476,140)
+ // Cute mini bee emblem on left
+ x.save();x.translate(76,88)
+ x.fillStyle='rgba(255,255,255,0.82)'
+ x.beginPath();x.ellipse(-10,-18,15,10,-0.45,0,Math.PI*2);x.fill()
+ x.beginPath();x.ellipse(10,-18,15,10,0.45,0,Math.PI*2);x.fill()
+ x.fillStyle='#ffd23f';x.beginPath();x.ellipse(0,2,26,20,0,0,Math.PI*2);x.fill()
+ x.fillStyle='#3a2318';x.fillRect(-16,-14,7,32);x.fillRect(-2,-17,7,38);x.fillRect(12,-13,6,28)
+ x.fillStyle='#1b120e';x.beginPath();x.arc(-12,0,3.5,0,Math.PI*2);x.fill()
+ x.fillStyle='#ff8fab';x.beginPath();x.ellipse(-17,7,4,2.5,0,0,Math.PI*2);x.fill()
+ x.fillStyle='#f4c542';x.beginPath();x.moveTo(-12,-18);x.lineTo(-4,-30);x.lineTo(2,-20);x.lineTo(9,-30);x.lineTo(13,-17);x.closePath();x.fill()
+ x.restore()
+ // Crisp bilingual/short class title
+ x.textAlign='center';x.textBaseline='middle'
+ x.fillStyle='#fffaf0';x.font='bold 54px "Microsoft YaHei",sans-serif'
+ x.fillText('高三（15）班',292,74)
+ x.fillStyle='#ffe07a';x.font='bold 24px "Microsoft YaHei",sans-serif'
+ x.fillText('15班 · 蜜蜂王荣誉教室',292,126)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+}
+
+function makeBeeChalkboardTex(){
+ const c=document.createElement('canvas');c.width=1024;c.height=384
+ const x=c.getContext('2d')
+ // Warm wooden border & chalk tray backdrop
+ x.fillStyle='#8d6339';x.fillRect(0,0,1024,384)
+ const g=x.createLinearGradient(0,0,1024,384)
+ g.addColorStop(0,'#1f4835');g.addColorStop(0.5,'#25553e');g.addColorStop(1,'#1b3f2e')
+ x.fillStyle=g;x.fillRect(16,16,992,344)
+ x.fillStyle='#6d4a28';x.fillRect(0,360,1024,24)
+ // Gentle chalk dust haze
+ for(let i=0;i<36;i++){
+  x.fillStyle=`rgba(238,246,238,${0.018+(i%4)*0.009})`
+  x.beginPath()
+  x.ellipse(45+(i*67)%930,40+(i*53)%290,48+(i%5)*14,18+(i%3)*8,0,0,Math.PI*2)
+  x.fill()
+ }
+ // Subtle inner chalk corner flourishes
+ x.strokeStyle='rgba(255,232,148,0.42)';x.lineWidth=2.5
+ x.strokeRect(30,28,964,316)
+ x.fillStyle='rgba(255,238,168,0.72)';x.font='bold 22px "KaiTi","STKaiti","SimSun","Microsoft YaHei",serif'
+ x.textAlign='left';x.textBaseline='middle'
+ x.fillText('高三（15）班 · 每日寄语',52,50)
+ // Exact requested quote in crisp large chalk KaiTi lettering (upper ~68% for unobstructed sightlines)
+ x.textAlign='center';x.textBaseline='middle'
+ x.shadowColor='rgba(255,248,220,0.28)';x.shadowBlur=4
+ x.fillStyle='#f8f9f0';x.font='bold 42px "KaiTi","STKaiti","SimSun","Microsoft YaHei",serif'
+ x.fillText('在黎明到来之前，总有一段时间特别黑，',500,114)
+ x.fillStyle='#ffe88a';x.font='bold 46px "KaiTi","STKaiti","SimSun","Microsoft YaHei",serif'
+ x.fillText('你要偷偷努力，然后惊艳所有人',500,178)
+ x.shadowBlur=0
+ x.textAlign='right';x.fillStyle='#f4f6ea';x.font='bold 34px "KaiTi","STKaiti","SimSun","Microsoft YaHei",serif'
+ x.fillText('----蜜蜂王',780,242)
+ // Cute chalk doodle of a smiling little bee & tiny stars in bottom-right corner
+ const drawStar=(sx,sy,r,col)=>{
+  x.save();x.translate(sx,sy);x.fillStyle=col;x.beginPath()
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,rr=i%2?r*0.32:r;x[i?'lineTo':'moveTo'](Math.cos(a)*rr,Math.sin(a)*rr)}
+  x.closePath();x.fill();x.restore()
+ }
+ drawStar(845,232,10,'rgba(255,238,150,0.88)')
+ drawStar(948,242,8,'rgba(255,248,210,0.82)')
+ drawStar(868,312,6,'rgba(255,232,140,0.75)')
+ drawStar(938,198,6,'rgba(255,238,165,0.78)')
+ x.save();x.translate(902,276);x.rotate(-0.14)
+ x.strokeStyle='rgba(248,252,248,0.86)';x.lineWidth=3.2
+ x.beginPath();x.ellipse(-10,-26,18,12,-0.45,0,Math.PI*2);x.stroke()
+ x.beginPath();x.ellipse(12,-26,18,12,0.45,0,Math.PI*2);x.stroke()
+ x.fillStyle='rgba(255,222,95,0.88)';x.beginPath();x.ellipse(0,0,30,22,0,0,Math.PI*2);x.fill()
+ x.strokeStyle='rgba(248,250,242,0.9)';x.lineWidth=2.6;x.stroke()
+ x.strokeStyle='rgba(58,38,24,0.78)';x.lineWidth=6
+ x.beginPath();x.moveTo(-4,-20);x.lineTo(-4,20);x.moveTo(10,-18);x.lineTo(10,18);x.stroke()
+ x.fillStyle='#2a1d16';x.beginPath();x.arc(-14,-4,3.4,0,Math.PI*2);x.fill()
+ x.strokeStyle='#2a1d16';x.lineWidth=2.4;x.beginPath();x.arc(-12,4,6,0.15,Math.PI-0.15);x.stroke()
+ x.fillStyle='rgba(255,155,180,0.8)';x.beginPath();x.ellipse(-20,4,4.5,3,0,0,Math.PI*2);x.fill()
+ x.strokeStyle='rgba(255,232,120,0.9)';x.lineWidth=2.2
+ x.beginPath();x.moveTo(-18,-18);x.quadraticCurveTo(-24,-34,-18,-36);x.stroke()
+ x.restore()
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
@@ -400,44 +597,46 @@ function colorGeo(g,hex){
 }
 
 export function buildClassrooms(scene,rooms){
- if(!rooms||!rooms.length)return {update(){},setTheme(){},hitsFurniture(){return false},room302:null}
- const fixedLeftMat=new T.MeshLambertMaterial({map:makeFixedLeftTex()})
- const fixedRightMat=new T.MeshLambertMaterial({map:makeFixedRightTex()})
- const slideLeftMat=new T.MeshLambertMaterial({map:makeSlideLeftTex()})
- const slideRightMat=new T.MeshLambertMaterial({map:makeSlideRightTex()})
- const mmTex1=makeMultimediaTex(1),mmTex2=makeMultimediaTex(2),mmTex0=makeMultimediaTex(0)
+ if(!rooms||!rooms.length)return {update(){},setTheme(){},setClockTime(){},hitsFurniture(){return false},room302:null,room315:null}
+ const fixedLeftMat=new T.MeshStandardMaterial({map:makeFixedLeftTex(),roughness:.86,metalness:.02})
+ const fixedRightMat=new T.MeshStandardMaterial({map:makeFixedRightTex(),roughness:.86,metalness:.02})
+ const slideLeftMat=new T.MeshStandardMaterial({map:makeSlideLeftTex(),roughness:.86,metalness:.02})
+ const slideRightMat=new T.MeshStandardMaterial({map:makeSlideRightTex(),roughness:.86,metalness:.02})
+ const mmTex1=makeMultimediaTex(1)
  const mmScreenMat=new T.MeshStandardMaterial({map:mmTex1,roughness:.22,metalness:.06,emissive:0x101c2c,emissiveIntensity:.45})
- const trackAlumMat=new T.MeshLambertMaterial({color:0xb69564})
- const trackGrooveMat=new T.MeshLambertMaterial({color:0x26292e})
- const handleMat=new T.MeshLambertMaterial({color:0xc8cdd2})
- const rearBbMat=new T.MeshLambertMaterial({map:makeRearBoardTex()})
- const bannerMat=new T.MeshLambertMaterial({map:makeBannerTex()})
+ const trackAlumMat=new T.MeshStandardMaterial({color:0xb69564,roughness:.32,metalness:.65})
+ const trackGrooveMat=new T.MeshStandardMaterial({color:0x26292e,roughness:.42,metalness:.55})
+ const handleMat=new T.MeshStandardMaterial({color:0xc8cdd2,roughness:.22,metalness:.85})
+ const rearBbMat=new T.MeshStandardMaterial({map:makeRearBoardTex(),roughness:.84,metalness:.02})
+ const bannerMat=new T.MeshStandardMaterial({map:makeBannerTex(),roughness:.78,metalness:.02})
  const plaqueMat=new T.MeshLambertMaterial({map:makePlaqueAtlas()})
- const plaque302Mat=new T.MeshLambertMaterial({map:makeClass302PlaqueTex()})
- const northCurtainMat=new T.MeshLambertMaterial({map:makeCurtainTex('north'),side:T.DoubleSide})
- const southCurtainMat=new T.MeshLambertMaterial({map:makeCurtainTex('south'),side:T.DoubleSide})
- const acFrontMat=new T.MeshLambertMaterial({map:makeAcFrontTex()})
- const winPaneMat=new T.MeshBasicMaterial({map:makeWindowTex(),transparent:true,side:T.DoubleSide,depthWrite:false})
- const transomMat=new T.MeshBasicMaterial({map:makeTransomTex(),transparent:true,side:T.DoubleSide,depthWrite:false})
+ const plaque302Mat=new T.MeshStandardMaterial({map:makeClass302PlaqueTex(),roughness:.42,metalness:.12})
+ const plaque315Mat=new T.MeshStandardMaterial({map:makeClass315PlaqueTex(),roughness:.36,metalness:.16})
+ const beeBoardMat=new T.MeshStandardMaterial({map:makeBeeChalkboardTex(),roughness:.88,metalness:.02})
+ const northCurtainMat=new T.MeshStandardMaterial({map:makeCurtainTex('north'),roughness:.92,metalness:0,side:T.DoubleSide})
+ const southCurtainMat=new T.MeshStandardMaterial({map:makeCurtainTex('south'),roughness:.92,metalness:0,side:T.DoubleSide})
+ const acFrontMat=new T.MeshStandardMaterial({map:makeAcFrontTex(),roughness:.32,metalness:.06})
+ const winPaneMat=new T.MeshStandardMaterial({map:makeWindowTex(),transparent:true,side:T.DoubleSide,depthWrite:false,roughness:.14,metalness:.18})
+ const transomMat=new T.MeshStandardMaterial({map:makeTransomTex(),transparent:true,side:T.DoubleSide,depthWrite:false,roughness:.14,metalness:.18})
 
  const ledMat=new T.MeshBasicMaterial({color:0xfff9ea})
- const ledFrameMat=new T.MeshLambertMaterial({color:0xd7b78c})
- const metalMat=new T.MeshLambertMaterial({color:0x8e959c})
- const rodMat=new T.MeshLambertMaterial({color:0xc4c8cc})
- const darkMat=new T.MeshLambertMaterial({color:0x23262a})
- const furnVCMat=new T.MeshLambertMaterial({vertexColors:true})
- const lecternMat=new T.MeshLambertMaterial({color:0x9e6336})
- const sideStandMat=new T.MeshLambertMaterial({color:0xb58958})
- const acMat=new T.MeshLambertMaterial({color:0xf2f2ef})
- const fanMat=new T.MeshLambertMaterial({color:0xd4d3cc})
+ const ledFrameMat=new T.MeshStandardMaterial({color:0xd7b78c,roughness:.38,metalness:.42})
+ const metalMat=new T.MeshStandardMaterial({color:0x8e959c,roughness:.35,metalness:.75})
+ const rodMat=new T.MeshStandardMaterial({color:0xc4c8cc,roughness:.28,metalness:.82})
+ const darkMat=new T.MeshStandardMaterial({color:0x23262a,roughness:.52,metalness:.25})
+ const furnVCMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.60,metalness:.14})
+ const lecternMat=new T.MeshStandardMaterial({color:0x9e6336,roughness:.50,metalness:.04})
+ const sideStandMat=new T.MeshStandardMaterial({color:0xb58958,roughness:.56,metalness:.04})
+ const acMat=new T.MeshStandardMaterial({color:0xf2f2ef,roughness:.28,metalness:.08})
+ const fanMat=new T.MeshStandardMaterial({color:0xd4d3cc,roughness:.42,metalness:.35})
  const bookMat=new T.MeshLambertMaterial({color:0xffffff})
  const paperMat=new T.MeshLambertMaterial({color:0xfaf8f2})
- const bottleMat=new T.MeshLambertMaterial({color:0x7cb8b0})
+ const bottleMat=new T.MeshStandardMaterial({color:0x7cb8b0,roughness:.24,metalness:.12})
  const plantMat=new T.MeshLambertMaterial({color:0x3f7841})
  const bagMat=new T.MeshLambertMaterial({color:0x20242c})
  const honorMat=new T.MeshLambertMaterial({color:0xb83028})
- const goldMat=new T.MeshLambertMaterial({color:0xe5bf50})
- const whiteTrimMat=new T.MeshLambertMaterial({color:0xf0efe9})
+ const goldMat=new T.MeshStandardMaterial({color:0xe5bf50,roughness:.32,metalness:.75})
+ const whiteTrimMat=new T.MeshStandardMaterial({color:0xf0efe9,roughness:.48,metalness:.06})
 
  // Merged vertex-colored desk & stool geometries (1 draw call each instead of 3–4!).
  const deskMetalG=mergeGeometries([
@@ -468,12 +667,22 @@ export function buildClassrooms(scene,rooms){
   colorGeo(stoolRimG,0x2b72c6),
   colorGeo(stoolTopG,0xe2cfa9),
  ])
- // 3-fold pleated curtain wing geometry
+ // 3-fold pleated curtain wing geometry (shared) + smooth sine-pleated curtain wing for Room 302.
  const curtainWingG=mergeGeometries([
   boxGeo(.16,2.08,.04,-.15,0,0),
   boxGeo(.16,2.08,.04,0,0,.05),
   boxGeo(.16,2.08,.04,.15,0,0),
  ])
+ const curtain302WingG=(()=>{
+  const g=new T.PlaneGeometry(.48,2.08,20,3),p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+   const u=(p.getX(i)/.48)+.5,v=.5-p.getY(i)/2.08
+   const amp=.032+.014*v
+   p.setZ(i,Math.sin(u*Math.PI*5)*amp+.018)
+  }
+  g.computeVertexNormals()
+  return g
+ })()
  const rodG=new T.CylinderGeometry(.016,.016,3.30,6);rodG.rotateZ(Math.PI/2)
  const fanBladeG=mergeGeometries([
   boxGeo(.06,.26,.06,0,-.13,0),
@@ -565,7 +774,7 @@ export function buildClassrooms(scene,rooms){
  }
  const buildingGroups=[],floorGroups=[],roomCenters=[],roomColliders=[]
  const dummy=new T.Object3D(),tmpCol=new T.Color()
- let room302=null,rm302Ctx=null
+ let room302=null,rm302Ctx=null,room315=null,rm315Ctx=null
 
  const addInst=(parent,geo,mat,list,fn)=>{
   if(!list.length)return null
@@ -589,23 +798,25 @@ export function buildClassrooms(scene,rooms){
    const baseY=floor===1?.30:zf
    const zS=-ysIn,zN=-ynIn,zMid=(zS+zN)/2,roomD=zS-zN,roomW=x1-x0
    const is302=(bk==='TEACH_W2'&&floor===3&&idx===2)
+   const is315=(bk==='TEACH_W2'&&floor===3&&idx===3)
+   const isSpecial=is302||is315
    bBox.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
-   roomCenters.push({x:(x0+x1)/2,y:baseY+2.45,z:zMid,x0,x1,zN,zS,baseY,is302})
+   roomCenters.push({x:(x0+x1)/2,y:baseY+2.45,z:zMid,x0,x1,zN,zS,baseY,is302,is315})
    const rcBoxes=[]
    // Avoid submitting the desks of the entire corridor for one visible room.
-   const batch=is302?'302':floor+'-'+Math.floor((idx-1)/2)
+   const batch=is302?'302':is315?'315':floor+'-'+Math.floor((idx-1)/2)
    if(!byFloor.has(batch))byFloor.set(batch,{bounds:new T.Box3(),midY:baseY+1.7,desks:[],stools:[],books:[],papers:[],bottles:[],bags:[],fans:[],acs:[],acFronts:[],lecterns:[],stands:[],pots:[]})
    const fl=byFloor.get(batch)
    fl.bounds.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
 
    // Front wall enlarged 6.2m 3D sliding blackboard + recessed multimedia screen + motto banner + speakers.
    const fx=x1-.145,boardZ=zMid-.28
-   if(!is302){
+   if(!isSpecial){
     boards.push([fx,baseY+1.81,boardZ])
+    banners.push([fx,baseY+2.88,boardZ])
     bbLamps.push([fx-.55,zf+2.98,boardZ-1.55],[fx-.55,zf+2.98,boardZ+1.55])
     switches.push([fx-.02,baseY+1.32,boardZ+3.44])
    }
-   banners.push([fx,baseY+2.88,boardZ])
    speakers.push([fx-.11,baseY+2.82,boardZ-3.48],[fx-.11,baseY+2.82,boardZ+3.48])
    ctrlBoxes.push([fx-.04,baseY+1.72,boardZ-3.46])
 
@@ -613,9 +824,12 @@ export function buildClassrooms(scene,rooms){
    const rb=new T.Mesh(new T.PlaneGeometry(3.8,1.18),rearBbMat)
    rb.position.set(x0+.17,baseY+1.80,zMid);rb.rotation.y=Math.PI/2;mid.add(rb)
 
-   // Corridor door plaque: custom "九班" for TEACH_W2 302, generic 101–605 otherwise.
+   // Corridor door plaque: custom "九班" for 302, "高三（15）班" for 315, generic 101–605 otherwise.
    if(is302){
     const pq=new T.Mesh(new T.PlaneGeometry(.74,.28),plaque302Mat)
+    pq.position.set(doorFrontX,baseY+2.62,-ysFront+.12);mid.add(pq)
+   }else if(is315){
+    const pq=new T.Mesh(new T.PlaneGeometry(.92,.32),plaque315Mat)
     pq.position.set(doorFrontX,baseY+2.62,-ysFront+.12);mid.add(pq)
    }else{
     const pqG=new T.PlaneGeometry(.52,.22)
@@ -636,13 +850,13 @@ export function buildClassrooms(scene,rooms){
    fl.stands.push([x1-.52,baseY,zN+1.26])
    rcBoxes.push(new T.Box3(new T.Vector3(x1-.80,baseY,zN+.95),new T.Vector3(x1-.24,baseY+.78,zN+1.56)))
 
-   // Teacher's wooden lectern on raised 0.18m podium.
-   const lx=x1-1.24,lz=boardZ
+   // Teacher's wooden lectern on raised 0.18m podium (shifted north in Room 315 so chalkboard quote is unobstructed).
+   const lx=x1-1.24,lz=is315?boardZ-2.25:boardZ
    fl.lecterns.push([lx,baseY+.18,lz])
    rcBoxes.push(new T.Box3(new T.Vector3(lx-.30,baseY+.18,lz-.50),new T.Vector3(lx+.30,baseY+1.25,lz+.50)))
 
    // 2x3 LED lights + 3 spinning ceiling fans (302 mounts its own interactive lights & fans).
-   if(!is302){
+   if(!isSpecial){
     for(const xf of [.28,.55,.80])for(const zf2 of [.30,.70])leds.push([x0+roomW*xf,zf+3.08,zN+roomD*zf2])
     for(const xf of [.28,.54,.78])fl.fans.push([x0+roomW*xf,zf+3.14,zMid])
    }
@@ -655,14 +869,14 @@ export function buildClassrooms(scene,rooms){
      const wx=x0+roomW*wf
      nWins.push([wx,zf+1.92,zN-.22])
      rods.push([wx,baseY+2.94,zN+.07,0])
-     if(!is302)nCurtains.push([wx-1.40,baseY+1.88,zN+.10],[wx+1.40,baseY+1.88,zN+.10])
+     if(!isSpecial)nCurtains.push([wx-1.40,baseY+1.88,zN+.10],[wx+1.40,baseY+1.88,zN+.10])
     }
    }
    for(const sWx of [cMidX-cw*.58,cMidX+cw*.58]){
     const wz=-(ysFront+slope*(sWx-doorFrontX))+.03
     sWins.push([sWx,zf+1.925,wz])
     rods.push([sWx,baseY+2.92,wz-.11,slope])
-    if(!is302)sCurtains.push([sWx-1.44,baseY+1.90,wz-.14],[sWx+1.44,baseY+1.90,wz-.14])
+    if(!isSpecial)sCurtains.push([sWx-1.44,baseY+1.90,wz-.14],[sWx+1.44,baseY+1.90,wz-.14])
    }
    for(const dX of [doorBackX,doorFrontX]){
     const dz=-(ysFront+slope*(dX-doorFrontX))+.01
@@ -673,8 +887,8 @@ export function buildClassrooms(scene,rooms){
    if(is302){
     const g302=new T.Group(),pickables=[]
     const tag302=(obj,id)=>{obj.traverse(o=>{if(o.isMesh){o.userData.room302=id;pickables.push(o)}});return obj}
-    const doorWoodMat=new T.MeshLambertMaterial({color:0xc8b28e})
-    const doorGlassMat=new T.MeshBasicMaterial({color:0xa8c8d8,transparent:true,opacity:.45,side:T.DoubleSide})
+    const doorWoodMat=new T.MeshStandardMaterial({color:0xc8b28e,roughness:.54,metalness:.04})
+    const doorGlassMat=new T.MeshStandardMaterial({color:0xa8c8d8,transparent:true,opacity:.45,roughness:.14,metalness:.16,side:T.DoubleSide})
     const zDoorFront=-ysFront+.02
     const zDoorBack=-(ysFront+slope*(doorBackX-doorFrontX))+.02
     const makeDoorLeaf=(pivotX,pivotZ,dir,id)=>{
@@ -731,52 +945,96 @@ export function buildClassrooms(scene,rooms){
      g302.add(fm);fans302.push(fm)
     }
 
-    // Interactive pleated curtains on north & south windows.
+    // Interactive smooth-pleated curtains on north & south windows.
     const curWings=[]
     if(hasNorthWin){
      for(const wf of [.20,.50,.80]){
       const wx=x0+roomW*wf
-      const L=new T.Mesh(curtainWingG,northCurtainMat);L.position.set(wx-1.40,baseY+1.88,zN+.10)
-      const R=new T.Mesh(curtainWingG,northCurtainMat);R.position.set(wx+1.40,baseY+1.88,zN+.10)
+      const L=new T.Mesh(curtain302WingG,northCurtainMat);L.position.set(wx-1.40,baseY+1.88,zN+.10)
+      const R=new T.Mesh(curtain302WingG,northCurtainMat);R.position.set(wx+1.40,baseY+1.88,zN+.10)
       tag302(L,'curtain');tag302(R,'curtain');g302.add(L,R)
       curWings.push({m:L,cx:wx,side:-1,openOff:1.40,z:zN+.10,ry:0,slope:0})
       curWings.push({m:R,cx:wx,side:1,openOff:1.40,z:zN+.10,ry:0,slope:0})
      }
     }
+    const sunbeamGeos=[]
     for(const sWx of [cMidX-cw*.58,cMidX+cw*.58]){
      const wz=-(ysFront+slope*(sWx-doorFrontX))+.03-.14
-     const L=new T.Mesh(curtainWingG,southCurtainMat);L.position.set(sWx-1.44,baseY+1.90,wz);L.rotation.y=Math.PI
-     const R=new T.Mesh(curtainWingG,southCurtainMat);R.position.set(sWx+1.44,baseY+1.90,wz);R.rotation.y=Math.PI
+     const L=new T.Mesh(curtain302WingG,southCurtainMat);L.position.set(sWx-1.44,baseY+1.90,wz);L.rotation.y=Math.PI
+     const R=new T.Mesh(curtain302WingG,southCurtainMat);R.position.set(sWx+1.44,baseY+1.90,wz);R.rotation.y=Math.PI
      tag302(L,'curtain');tag302(R,'curtain');g302.add(L,R)
      curWings.push({m:L,cx:sWx,side:-1,openOff:1.44,z:wz,ry:Math.PI,slope})
      curWings.push({m:R,cx:sWx,side:1,openOff:1.44,z:wz,ry:Math.PI,slope})
+     // Volumetric sunbeam shaft slanting inward from south window toward classroom desks.
+     for(const [dx,dz,rx,ry] of [[0,-1.65,-.66,slope],[-.28,-2.15,-.56,slope+.22]]){
+      const sg=new T.PlaneGeometry(2.35,4.10)
+      sg.rotateX(rx);sg.rotateY(ry);sg.translate(sWx+dx,baseY+1.35,wz+dz)
+      sunbeamGeos.push(sg)
+     }
     }
+    const sunbeamMat=new T.MeshBasicMaterial({map:makeSunbeamTex(),color:0xfff2cc,transparent:true,opacity:.11,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
+    const sunbeamMesh=new T.Mesh(mergeGeometries(sunbeamGeos),sunbeamMat)
+    g302.add(sunbeamMesh)
 
-    // Interactive 6.2m sliding blackboard + 86" multimedia screen.
+    // Live synced front motto banner clock + rear wall clock for Room 302.
+    const banner302Canvas=document.createElement('canvas');banner302Canvas.width=1024;banner302Canvas.height=128
+    drawBanner(banner302Canvas,615)
+    const banner302Tex=new T.CanvasTexture(banner302Canvas);banner302Tex.colorSpace=T.SRGBColorSpace
+    const banner302Mesh=new T.Mesh(bannerFaceG,new T.MeshStandardMaterial({map:banner302Tex,roughness:.78,metalness:.02}))
+    banner302Mesh.position.set(fx,baseY+2.88,boardZ);g302.add(banner302Mesh)
+    const clock302Canvas=document.createElement('canvas');clock302Canvas.width=clock302Canvas.height=256
+    drawWallClock(clock302Canvas,615)
+    const clock302Tex=new T.CanvasTexture(clock302Canvas);clock302Tex.colorSpace=T.SRGBColorSpace
+    const rearClockMesh=new T.Mesh(new T.CircleGeometry(.24,24),new T.MeshStandardMaterial({map:clock302Tex,roughness:.45,metalness:.06}))
+    rearClockMesh.position.set(x0+.185,baseY+2.72,zMid);rearClockMesh.rotation.y=Math.PI/2;g302.add(rearClockMesh)
+
+    // Interactive 6.2m sliding blackboard + 86" multimedia screen (dynamic clock & custom chalk).
+    const CHALK_KEY='linchuan-302-chalk'
+    let chalkState={text:'',countdownDays:168}
+    try{
+     const raw=localStorage.getItem(CHALK_KEY)
+     if(raw){
+      const parsed=JSON.parse(raw)
+      if(parsed&&typeof parsed==='object'){
+       chalkState.text=typeof parsed.text==='string'?parsed.text:''
+       if(typeof parsed.countdownDays==='number'&&Number.isFinite(parsed.countdownDays)&&parsed.countdownDays>=0){
+        chalkState.countdownDays=Math.round(parsed.countdownDays)
+       }
+      }
+     }
+    }catch{}
     const bb302=new T.Group();bb302.position.set(fx,baseY+1.81,boardZ)
     bb302.add(new T.Mesh(bbOuterFrameG,trackAlumMat))
     bb302.add(new T.Mesh(bbTrackDarkG,trackGrooveMat))
     bb302.add(new T.Mesh(fixedLeftG,fixedLeftMat))
     bb302.add(new T.Mesh(fixedRightG,fixedRightMat))
-    const mm302Mat=new T.MeshStandardMaterial({map:mmTex1,roughness:.22,metalness:.06,emissive:0x101c2c,emissiveIntensity:.55})
+    let clockMin=615,clockPhase=null
+    const mm302Canvas=document.createElement('canvas');mm302Canvas.width=768;mm302Canvas.height=512
+    drawMultimedia(mm302Canvas,1,{minute:clockMin,phase:clockPhase,countdownDays:chalkState.countdownDays})
+    const mm302Tex=new T.CanvasTexture(mm302Canvas);mm302Tex.colorSpace=T.SRGBColorSpace
+    const mm302Mat=new T.MeshStandardMaterial({map:mm302Tex,roughness:.22,metalness:.06,emissive:0x101c2c,emissiveIntensity:.55})
     const mm302Mesh=new T.Mesh(mmScreenG,mm302Mat);tag302(mm302Mesh,'screen');bb302.add(mm302Mesh)
     const slLeft=new T.Group()
     slLeft.add(new T.Mesh(bbSlideFrame(0,1.44),trackAlumMat))
     const slLFace=new T.Mesh(bbFace(1.37,1.39,-.113,0,0),slideLeftMat);slLeft.add(slLFace)
     slLeft.add(new T.Mesh(boxGeo(.014,.34,.022,-.118,0,.68),handleMat))
     slLeft.position.z=-1.84;tag302(slLeft,'board');bb302.add(slLeft)
+    const slideRight302Canvas=document.createElement('canvas');slideRight302Canvas.width=512;slideRight302Canvas.height=384
+    drawSlideRight(slideRight302Canvas,chalkState)
+    const slideRight302Tex=new T.CanvasTexture(slideRight302Canvas);slideRight302Tex.colorSpace=T.SRGBColorSpace
+    const slideRight302Mat=new T.MeshStandardMaterial({map:slideRight302Tex,roughness:.86,metalness:.02})
     const slRight=new T.Group()
     slRight.add(new T.Mesh(bbSlideFrame(0,1.82),trackAlumMat))
-    const slRFace=new T.Mesh(bbFace(1.75,1.39,-.113,0,0),slideRightMat);slRight.add(slRFace)
+    const slRFace=new T.Mesh(bbFace(1.75,1.39,-.113,0,0),slideRight302Mat);slRight.add(slRFace)
     slRight.add(new T.Mesh(boxGeo(.014,.34,.022,-.118,0,-.87),handleMat))
     slRight.position.z=2.04;tag302(slRight,'board');bb302.add(slRight)
     g302.add(bb302)
     const ac=new T.Group(),wind=new T.Group()
     ac.position.set(x1-.726,baseY+.88,zN+.48);ac.rotation.y=-Math.PI/2
     const offTex=makeAcFrontTex(''),onTex=makeAcFrontTex('26°')
-    const panel=new T.Mesh(new T.PlaneGeometry(.46,1.72),new T.MeshLambertMaterial({map:offTex}))
+    const panel=new T.Mesh(new T.PlaneGeometry(.46,1.72),new T.MeshStandardMaterial({map:offTex,roughness:.32,metalness:.06}))
     ac.add(tag302(panel,'ac'),wind);wind.visible=false
-    const blade=boxGeo(.31,.02,.075,0,0,.0375),silver=new T.MeshLambertMaterial({color:0xb4c3c9})
+    const blade=boxGeo(.31,.02,.075,0,0,.0375),silver=new T.MeshStandardMaterial({color:0xb4c3c9,roughness:.28,metalness:.78})
     for(let i=-1;i<=1;i++){
      const flap=new T.Mesh(blade,silver);flap.position.set(0,.53+i*.12,.004);wind.add(flap)
     }
@@ -809,13 +1067,25 @@ export function buildClassrooms(scene,rooms){
      led302Mat.color.set(st.light?0xfff9ea:0x60656c)
     }
     const applyScreen=()=>{
-     mm302Mat.map=st.screen===2?mmTex2:st.screen===1?mmTex1:mmTex0
+     drawMultimedia(mm302Canvas,st.screen,{minute:clockMin,phase:clockPhase,countdownDays:chalkState.countdownDays})
+     mm302Tex.needsUpdate=true
      mm302Mat.emissiveIntensity=st.screen===0?0:.58
-     mm302Mat.needsUpdate=true
+    }
+    const saveChalk=()=>{
+     try{
+      if(!chalkState.text&&chalkState.countdownDays===168)localStorage.removeItem(CHALK_KEY)
+      else localStorage.setItem(CHALK_KEY,JSON.stringify(chalkState))
+     }catch{}
+    }
+    const redrawChalk=()=>{
+     drawSlideRight(slideRight302Canvas,chalkState)
+     slideRight302Tex.needsUpdate=true
+     if(st.screen===2)applyScreen()
     }
     applySwitchVisual()
     rm302Ctx={
      center:new T.Vector3((x0+x1)/2,baseY+1.6,zMid),
+     sunbeamMat,sunbeamMesh,
      updateAC(t){
       if(!st.ac)return
       for(let i=0;i<3;i++)wind.children[i].rotation.x=.26+.22*Math.sin(t*1.8)
@@ -837,8 +1107,36 @@ export function buildClassrooms(scene,rooms){
     }
     room302={
      items,
+     actions:items,
+     state:st,
+     seatAnchor:null,
+     chalkAnchor:new T.Vector3(fx-.25,baseY+1.85,boardZ+1.45),
      inZone:rm302Ctx.inZone,
      inRoom:p=>p.x>=x0-.2&&p.x<=x1+.2&&p.z>=zN-.2&&p.z<=zDoorFront+.15&&p.y>=baseY-.5&&p.y<=baseY+3.5,
+     setClockTime(minute,phase=null){
+      if(typeof minute!=='number'||!Number.isFinite(minute))return
+      const m=((Math.floor(minute)%1440)+1440)%1440
+      const p=phase||null
+      if(m===clockMin&&p===clockPhase)return
+      clockMin=m;clockPhase=p
+      drawBanner(banner302Canvas,m);banner302Tex.needsUpdate=true
+      drawWallClock(clock302Canvas,m);clock302Tex.needsUpdate=true
+      if(st.screen>0)applyScreen()
+     },
+     setChalkboardText(text,countdownDays){
+      if(typeof text==='string')chalkState.text=text.slice(0,220)
+      if(typeof countdownDays==='number'&&Number.isFinite(countdownDays)&&countdownDays>=0){
+       chalkState.countdownDays=Math.round(countdownDays)
+      }
+      saveChalk();redrawChalk()
+      return {...chalkState}
+     },
+     getChalkboardText(){return {...chalkState}},
+     resetChalkboard(){
+      chalkState={text:'',countdownDays:168}
+      saveChalk();redrawChalk()
+      return {...chalkState}
+     },
      pick(raycaster){
       const hit=raycaster.intersectObjects(pickables,false).find(h=>h.distance<6.5&&h.object.visible)
       return hit?.object.userData.room302||null
@@ -871,6 +1169,196 @@ export function buildClassrooms(scene,rooms){
     }
    }
 
+   // Build exclusive interactive rig for TEACH_W2 315 (高三15班 · 蜜蜂王荣誉教室).
+   if(is315){
+    const g315=new T.Group(),pickables315=[]
+    const tag315=(obj,id)=>{obj.traverse(o=>{if(o.isMesh){o.userData.room315=id;pickables315.push(o)}});return obj}
+    const doorWoodMat=new T.MeshStandardMaterial({color:0xc8b28e,roughness:.54,metalness:.04})
+    const doorGlassMat=new T.MeshStandardMaterial({color:0xa8c8d8,transparent:true,opacity:.45,roughness:.14,metalness:.16,side:T.DoubleSide})
+    const zDoorFront=-ysFront+.02
+    const zDoorBack=-(ysFront+slope*(doorBackX-doorFrontX))+.02
+    const makeDoorLeaf=(pivotX,pivotZ,dir,id)=>{
+     const pivot=new T.Group();pivot.position.set(pivotX,baseY,pivotZ)
+     const leaf=new T.Mesh(new T.BoxGeometry(1.24,2.32,.052),doorWoodMat)
+     leaf.position.set(dir*.62,1.16,0);pivot.add(leaf)
+     const pane=new T.Mesh(new T.PlaneGeometry(.30,.46),doorGlassMat)
+     pane.position.set(dir*.78,1.52,.033);pivot.add(pane)
+     const paneB=pane.clone();paneB.position.z=-.033;pivot.add(paneB)
+     const hBar=new T.Mesh(new T.BoxGeometry(.13,.032,.11),handleMat)
+     hBar.position.set(dir*1.04,1.02,0);pivot.add(hBar)
+     const frameM=new T.Mesh(new T.BoxGeometry(.34,.50,.058),whiteTrimMat)
+     frameM.position.set(dir*.78,1.52,0);pivot.add(frameM)
+     tag315(pivot,id);g315.add(pivot);return pivot
+    }
+    const frontDoorPivot=makeDoorLeaf(doorFrontX+.62,zDoorFront,-1,'frontDoor')
+    const backDoorPivot=makeDoorLeaf(doorBackX-.62,zDoorBack,1,'backDoor')
+
+    const swGroup=new T.Group()
+    swGroup.position.set(doorFrontX-1.03,baseY+1.32,zDoorFront-.24)
+    swGroup.rotation.y=slope
+    const swPlate=new T.Mesh(new T.BoxGeometry(.36,.18,.04),new T.MeshLambertMaterial({map:makeSwitchLabelTex()}))
+    swGroup.add(swPlate)
+    const rockMatL=new T.MeshStandardMaterial({color:0xf8f8f5,roughness:.38,emissive:0xffcf55,emissiveIntensity:.35})
+    const rockMatF=new T.MeshStandardMaterial({color:0xf8f8f5,roughness:.38,emissive:0x66d4a8,emissiveIntensity:.35})
+    const dotL=new T.Mesh(new T.BoxGeometry(.055,.012,.015),new T.MeshBasicMaterial({color:0xffc438}))
+    const dotF=new T.Mesh(new T.BoxGeometry(.055,.012,.015),new T.MeshBasicMaterial({color:0x4ce0a0}))
+    const rockL=new T.Mesh(new T.BoxGeometry(.10,.085,.028),rockMatL);rockL.position.set(-.07,-.018,-.024)
+    const rockF=new T.Mesh(new T.BoxGeometry(.10,.085,.028),rockMatF);rockF.position.set(.07,-.018,-.024)
+    dotL.position.set(-.07,.014,-.038);dotF.position.set(.07,.014,-.038)
+    for(const m of [swPlate,rockL,dotL]){m.userData.room315='light';pickables315.push(m)}
+    for(const m of [rockF,dotF]){m.userData.room315='fan';pickables315.push(m)}
+    swGroup.add(rockL,rockF,dotL,dotF);g315.add(swGroup)
+
+    const led315Mat=new T.MeshBasicMaterial({color:0xfff9ea})
+    for(const xf of [.28,.55,.80])for(const zf2 of [.30,.70]){
+     const lm=new T.Mesh(ledBoxG,led315Mat);lm.position.set(x0+roomW*xf,zf+3.08,zN+roomD*zf2)
+     const lr=new T.Mesh(ledRimG,ledFrameMat);lr.position.copy(lm.position)
+     g315.add(lm,lr)
+    }
+    for(const bz of [boardZ-1.55,boardZ+1.15]){
+     const bl=new T.Mesh(bbLampG,led315Mat);bl.position.set(fx-.55,zf+2.98,bz);g315.add(bl)
+    }
+    const fans315=[]
+    for(const xf of [.28,.54,.78]){
+     const fm=new T.Mesh(fanBladeG,fanMat);fm.position.set(x0+roomW*xf,zf+3.14,zMid)
+     g315.add(fm);fans315.push(fm)
+    }
+    const curWings=[]
+    if(hasNorthWin){
+     for(const wf of [.20,.50,.80]){
+      const wx=x0+roomW*wf
+      const L=new T.Mesh(curtain302WingG,northCurtainMat);L.position.set(wx-1.40,baseY+1.88,zN+.10)
+      const R=new T.Mesh(curtain302WingG,northCurtainMat);R.position.set(wx+1.40,baseY+1.88,zN+.10)
+      tag315(L,'curtain');tag315(R,'curtain');g315.add(L,R)
+      curWings.push({m:L,cx:wx,side:-1,openOff:1.40},{m:R,cx:wx,side:1,openOff:1.40})
+     }
+    }
+    for(const sWx of [cMidX-cw*.58,cMidX+cw*.58]){
+     const wz=-(ysFront+slope*(sWx-doorFrontX))+.03-.14
+     const L=new T.Mesh(curtain302WingG,southCurtainMat);L.position.set(sWx-1.44,baseY+1.90,wz);L.rotation.y=Math.PI
+     const R=new T.Mesh(curtain302WingG,southCurtainMat);R.position.set(sWx+1.44,baseY+1.90,wz);R.rotation.y=Math.PI
+     tag315(L,'curtain');tag315(R,'curtain');g315.add(L,R)
+     curWings.push({m:L,cx:sWx,side:-1,openOff:1.44},{m:R,cx:sWx,side:1,openOff:1.44})
+    }
+    // Seamless 4.80m × 1.80m east-wall chalkboard (1024×384 exact 1:1 pixel aspect, facing -X)
+    const beeBoardZ=boardZ-.40,beeBoardY=baseY+1.82
+    const bbWoodMat=new T.MeshStandardMaterial({color:0x8a5f37,roughness:.58,metalness:.04})
+    const beeBoardGrp=new T.Group();beeBoardGrp.position.set(fx,beeBoardY,beeBoardZ)
+    const bbPlane=new T.Mesh(new T.PlaneGeometry(4.80,1.80),beeBoardMat)
+    bbPlane.rotation.y=-Math.PI/2;bbPlane.position.x=-.045
+    tag315(bbPlane,'chalk')
+    beeBoardGrp.add(bbPlane)
+    const bbBack=new T.Mesh(new T.BoxGeometry(.05,1.86,4.88),bbWoodMat)
+    bbBack.position.x=-.018;beeBoardGrp.add(bbBack)
+    const bbTray=new T.Mesh(new T.BoxGeometry(.14,.04,4.90),bbWoodMat)
+    bbTray.position.set(-.09,-.915,0);beeBoardGrp.add(bbTray)
+    // Cute chalk sticks & blackboard eraser on tray
+    const chalkWhite=new T.Mesh(new T.CylinderGeometry(.009,.009,.10,6),paperMat)
+    chalkWhite.rotation.x=Math.PI/2;chalkWhite.position.set(-.11,-.885,-.95);beeBoardGrp.add(chalkWhite)
+    const chalkGold=new T.Mesh(new T.CylinderGeometry(.009,.009,.09,6),new T.MeshLambertMaterial({color:0xffe27a}))
+    chalkGold.rotation.x=Math.PI/2;chalkGold.position.set(-.11,-.885,-.76);beeBoardGrp.add(chalkGold)
+    const eraser=new T.Mesh(new T.BoxGeometry(.06,.045,.15),new T.MeshStandardMaterial({color:0xdc7a48,roughness:.75}))
+    eraser.position.set(-.11,-.875,1.18);beeBoardGrp.add(eraser)
+    g315.add(beeBoardGrp)
+
+    // Giant Cute Queen Bee standing on golden velvet cushion pedestal mat at south end of podium
+    const beeX=x1-1.38,beeZ=boardZ+2.53,beeFloorY=baseY+.18
+    const pedestalGrp=new T.Group();pedestalGrp.position.set(beeX,beeFloorY,beeZ)
+    // Subtle skirt down to baseY so cushion never floats even past podium lip
+    const skirtMat=new T.MeshStandardMaterial({color:0x8a5f37,roughness:.62,metalness:.06})
+    const skirt=new T.Mesh(new T.CylinderGeometry(.60,.64,.18,24),skirtMat)
+    skirt.position.y=-.09;pedestalGrp.add(skirt)
+    const cushionMat=new T.MeshStandardMaterial({color:0xf4c542,roughness:.52,metalness:.24,emissive:0x6b4a00,emissiveIntensity:.14})
+    const cushion=new T.Mesh(new T.CylinderGeometry(.56,.59,.08,24),cushionMat)
+    cushion.position.y=.04;pedestalGrp.add(cushion)
+    const trimMat=new T.MeshStandardMaterial({color:0xfff1a8,roughness:.30,metalness:.68})
+    const trim=new T.Mesh(new T.TorusGeometry(.57,.022,10,32),trimMat)
+    trim.rotation.x=Math.PI/2;trim.position.y=.08;pedestalGrp.add(trim)
+    g315.add(pedestalGrp)
+
+    const beeKing=createBeeKing({tagKey:'room315',tagValue:'beeKing',baseYaw:-.82})
+    beeKing.root.position.set(beeX,beeFloorY+.08,beeZ)
+    beeKing.root.rotation.y=-.82
+    g315.add(beeKing.root)
+    pickables315.push(...beeKing.pickables)
+    rcBoxes.push(new T.Box3(new T.Vector3(beeX-.56,baseY,beeZ-.56),new T.Vector3(beeX+.56,baseY+1.58,beeZ+.56)))
+    scene.add(g315)
+    const st={frontDoor:true,backDoor:true,light:true,fan:true,curtain:false,beePatCount:0}
+    const ph={frontDoor:1,backDoor:1,curtain:0,fanAng:0,fanSpd:2.4}
+    const applySwitch315=()=>{
+     rockL.rotation.x=st.light?-.18:.18;rockF.rotation.x=st.fan?-.18:.18
+     rockMatL.emissiveIntensity=st.light?.38:0;dotL.material.color.set(st.light?0xffc438:0x4a4e54)
+     rockMatF.emissiveIntensity=st.fan?.38:0;dotF.material.color.set(st.fan?0x4ce0a0:0x4a4e54)
+     led315Mat.color.set(st.light?0xfff9ea:0x60656c)
+    }
+    applySwitch315()
+    const items=[
+     {id:'beeKing',name:'蜜蜂王',anchor:new T.Vector3(beeX,beeFloorY+1.90,beeZ),getState:()=>beeKing.isPatting,label:()=>'拍拍蜜蜂王'},
+     {id:'chalk',name:'励志黑板',anchor:new T.Vector3(fx-.25,beeBoardY,beeBoardZ),getState:()=>true,label:()=>'查看蜜蜂王寄语'},
+     {id:'frontDoor',name:'前门',anchor:new T.Vector3(doorFrontX,baseY+1.35,zDoorFront+.08),getState:()=>st.frontDoor,label:()=>st.frontDoor?'关前门':'开前门'},
+     {id:'backDoor',name:'后门',anchor:new T.Vector3(doorBackX,baseY+1.35,zDoorBack+.08),getState:()=>st.backDoor,label:()=>st.backDoor?'关后门':'开后门'},
+     {id:'light',name:'灯光',anchor:new T.Vector3(doorFrontX-1.18,baseY+1.52,zDoorFront-.28),getState:()=>st.light,label:()=>st.light?'关灯':'开灯'},
+     {id:'fan',name:'吊扇',anchor:new T.Vector3(doorFrontX-.86,baseY+1.52,zDoorFront-.28),getState:()=>st.fan,label:()=>st.fan?'关吊扇':'开吊扇'},
+     {id:'curtain',name:'窗帘',anchor:new T.Vector3(x0+roomW*.50,baseY+1.85,zN+.18),getState:()=>st.curtain,label:()=>st.curtain?'拉开窗帘':'拉上窗帘'},
+    ]
+    let lastBeeT=-1
+    const update315=(t,dt=.016,playerPos=null)=>{
+     if(t===lastBeeT)return
+     lastBeeT=t
+     if(g315.visible)beeKing.update(t,dt,playerPos||null)
+    }
+    rm315Ctx={
+     center:new T.Vector3((x0+x1)/2,baseY+1.6,zMid),
+     g315,st,ph,slope,frontDoorPivot,backDoorPivot,curWings,fans315,beeKing,update315,
+     doorBlocked:(x,y,z)=>{
+      if(y<baseY-.4||y>baseY+2.4)return false
+      if(ph.frontDoor<.45&&x>=doorFrontX-.66&&x<=doorFrontX+.66&&z>=zDoorFront-.28&&z<=zDoorFront+.26)return true
+      if(ph.backDoor<.45&&x>=doorBackX-.66&&x<=doorBackX+.66&&z>=zDoorBack-.28&&z<=zDoorBack+.26)return true
+      return false
+     },
+    }
+    room315={
+     items,
+     pickables:pickables315,
+     beeKing,
+     beeAnchor:new T.Vector3(beeX,beeFloorY+1.90,beeZ),
+     seatAnchor:null,
+     chalkAnchor:new T.Vector3(fx-.25,beeBoardY,beeBoardZ),
+     quizAnchor:new T.Vector3(lx-.75,baseY+1.15,lz),
+     doorPos:new T.Vector3(doorFrontX,baseY,zDoorFront+.95),
+     podiumPos:new T.Vector3(beeX-1.55,baseY,beeZ+.45),
+     photoSpot:new T.Vector3(beeX-3.10,baseY+1.55,beeZ+1.35),
+     inZone:p=>p.x>=x0-1.0&&p.x<=x1+1.0&&p.z>=zN-1.0&&p.z<=zS+3.2&&p.y>=baseY-.8&&p.y<=baseY+3.6,
+     inRoom:p=>p.x>=x0-.2&&p.x<=x1+.2&&p.z>=zN-.2&&p.z<=zDoorFront+.15&&p.y>=baseY-.5&&p.y<=baseY+3.5,
+     getState:id=>st[id],
+     pick(raycaster){
+      const hit=raycaster.intersectObjects(pickables315,false).find(h=>h.distance<6.5&&h.object.visible)
+      return hit?.object.userData.room315||null
+     },
+     toggle(id,playerPos){
+      if(id==='beeKing'){
+       st.beePatCount++
+       return {ok:true,msg:beeKing.pat(),quote:true}
+      }
+      if(id==='chalk'){
+       return {ok:true,msg:'「在黎明到来之前，总有一段时间特别黑，你要偷偷努力，然后惊艳所有人」——蜜蜂王'}
+      }
+      if(id==='frontDoor'||id==='backDoor'){
+       const dx=id==='frontDoor'?doorFrontX:doorBackX,dz=id==='frontDoor'?zDoorFront:zDoorBack
+       if(st[id]&&playerPos&&Math.abs(playerPos.x-dx)<.72&&Math.abs(playerPos.z-dz)<.58)
+        return {ok:false,msg:'请先离开门口再关门'}
+       st[id]=!st[id]
+       return {ok:true,msg:`高三（15）班 · 已${st[id]?'打开':'关闭'}${id==='frontDoor'?'前门':'后门'}`}
+      }
+      if(id==='light'){st.light=!st.light;applySwitch315();return {ok:true,msg:`高三（15）班 · 已${st.light?'开灯':'关灯'}`}}
+      if(id==='fan'){st.fan=!st.fan;applySwitch315();return {ok:true,msg:`高三（15）班 · 已${st.fan?'开启':'关闭'}吊扇`}}
+      if(id==='curtain'){st.curtain=!st.curtain;return {ok:true,msg:`高三（15）班 · 已${st.curtain?'拉上':'拉开'}窗帘`}}
+      return {ok:false,msg:''}
+     },
+     update:update315,
+    }
+   }
+
    // Expanded full-width desk layout filling BOTH north & south window strips (Fig. 3).
    const counts=roomD>=15.5?[3,3,3,3,3]:roomD>=13.0?[2,3,3,3,2]:[2,3,3,2]
    const deskPitchZ=.60,marginN=.70,marginS=1.24
@@ -886,9 +1374,11 @@ export function buildClassrooms(scene,rooms){
    const rowPitchX=Math.min(1.36,availX/5)
    const deskX0=x0+1.55+(availX-5*rowPitchX)/2
 
+   const heroBlkIdx=Math.floor(blocks.length/2)
    for(let row=0;row<6;row++){
     const dx=deskX0+row*rowPitchX
-    for(const blk of blocks){
+    for(let bi=0;bi<blocks.length;bi++){
+     const blk=blocks[bi]
      const bzEnd=blk.z0+blk.n*deskPitchZ
      rcBoxes.push(new T.Box3(
       new T.Vector3(dx-.22,baseY,blk.z0+.06),
@@ -898,8 +1388,27 @@ export function buildClassrooms(scene,rooms){
       const dz=blk.z0+(j+.5)*deskPitchZ
       const seed=(floor*17+idx*11+row*7+j*5+blk.n*3)%13
       const jx=((seed%3)-1)*.03,jr=((seed%5)-2)*.05
+      const sx=dx-.44+jx
       fl.desks.push([dx,baseY,dz])
-      fl.stools.push([dx-.44+jx,baseY,dz,jr])
+      fl.stools.push([sx,baseY,dz,jr])
+      if(is302&&room302&&row===3&&bi===heroBlkIdx&&j===Math.floor(blk.n/2)){
+       room302.seatAnchor={
+        pos:new T.Vector3(sx,baseY,dz),
+        seatY:baseY+.44,
+        yaw:-Math.PI/2,
+        lookAt:new T.Vector3(fx,baseY+1.81,boardZ),
+        label:'入座听课',
+       }
+      }
+      if(is315&&room315&&row===3&&bi===heroBlkIdx&&j===Math.floor(blk.n/2)){
+       room315.seatAnchor={
+        pos:new T.Vector3(sx,baseY,dz),
+        seatY:baseY+.44,
+        yaw:-Math.PI/2,
+        lookAt:new T.Vector3(fx,baseY+1.82,boardZ-.40),
+        label:'入座听课',
+       }
+      }
       if(seed<9)fl.books.push([dx+.03,baseY+.768,dz+(j%2?-.09:.09),seed])
       if(seed%2===0)fl.papers.push([dx-.04,baseY+.747,dz+(j%2?.08:-.08),seed])
       if(seed%3===0)fl.bottles.push([dx-.08,baseY+.84,dz+(j%2?.21:-.21)])
@@ -972,12 +1481,21 @@ export function buildClassrooms(scene,rooms){
 
  return {
   room302,
+  room315,
+  setClockTime(minute,phase){room302?.setClockTime(minute,phase)},
   setTheme(i){
    theme=i
    ledMat.color.set(i===2?0xfff1c9:0xfff9ea)
+   const winCol=i===2?0x6e8398:i===1?0xffdfc4:0xffffff
+   const winEm=i===2?0x162230:i===1?0x2a1a0e:0x000000
+   const winEmI=i===2?.16:i===1?.10:0
+   winPaneMat.color.set(winCol);winPaneMat.emissive.set(winEm);winPaneMat.emissiveIntensity=winEmI
+   transomMat.color.set(winCol);transomMat.emissive.set(winEm);transomMat.emissiveIntensity=winEmI
+   if(rm302Ctx)rm302Ctx.sunbeamMat.color.set(i===1?0xffc88a:0xfff2cc)
   },
   hitsFurniture(x,y,z){
    if(rm302Ctx?.doorBlocked(x,y,z))return true
+   if(rm315Ctx?.doorBlocked(x,y,z))return true
    probe.min.set(x-.24,y+.25,z-.24)
    probe.max.set(x+.24,y+1.05,z+.24)
    for(const rc of roomColliders){
@@ -1036,6 +1554,31 @@ export function buildClassrooms(scene,rooms){
     slLeft.position.z=T.MathUtils.lerp(-.73,-1.84,ph.board)
     slRight.position.z=T.MathUtils.lerp(.89,2.04,ph.board)
     fans302.forEach((fm,i)=>{fm.rotation.y=ph.fanAng+i})
+    const beamTarget=theme===2?0:(theme===1?.14:.11)*(1-ph.curtain)
+    rm302Ctx.sunbeamMat.opacity=damp(rm302Ctx.sunbeamMat.opacity,beamTarget,5)
+    rm302Ctx.sunbeamMesh.visible=rm302Ctx.sunbeamMat.opacity>.004
+   }
+   if(rm315Ctx){
+    const {g315,st,ph,frontDoorPivot,backDoorPivot,curWings,fans315,beeKing,update315}=rm315Ctx
+    const vis=eye.distanceTo(rm315Ctx.center)<45
+    g315.visible=vis
+    beeKing.setVisible(vis)
+    if(vis){
+     const damp=(cur,tgt,k)=>T.MathUtils.damp(cur,tgt,k,dt)
+     ph.frontDoor=damp(ph.frontDoor,st.frontDoor?1:0,8)
+     ph.backDoor=damp(ph.backDoor,st.backDoor?1:0,8)
+     ph.curtain=damp(ph.curtain,st.curtain?1:0,7)
+     ph.fanSpd=damp(ph.fanSpd,st.fan?2.4:0,3.2)
+     ph.fanAng+=ph.fanSpd*dt
+     frontDoorPivot.rotation.y=rm315Ctx.slope-1.62*ph.frontDoor
+     backDoorPivot.rotation.y=rm315Ctx.slope+1.62*ph.backDoor
+     for(const w of curWings){
+      w.m.position.x=w.cx+w.side*T.MathUtils.lerp(w.openOff,.72,ph.curtain)
+      w.m.scale.x=T.MathUtils.lerp(1.0,3.20,ph.curtain)
+     }
+     fans315.forEach((fm,i)=>{fm.rotation.y=ph.fanAng+i})
+     update315(t,dt,eye)
+    }
    }
    let best=null,bestD=12
    for(const rc of roomCenters){
@@ -1049,6 +1592,10 @@ export function buildClassrooms(scene,rooms){
      const lit=rm302Ctx.st.light
      const dim=1-.65*rm302Ctx.ph.curtain
      roomLight.intensity=lit?(theme===2?4.2:theme===1?3.6:3.4):(theme===2?.06:.12*dim)
+    }else if(best.is315&&rm315Ctx){
+     const lit=rm315Ctx.st.light
+     const dim=1-.65*rm315Ctx.ph.curtain
+     roomLight.intensity=lit?(theme===2?4.4:theme===1?3.8:3.6):(theme===2?.08:.14*dim)
     }else roomLight.intensity=theme===2?3.2:theme===1?2.5:2.0
    }else roomLight.intensity=0
   }

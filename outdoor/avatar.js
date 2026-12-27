@@ -6,18 +6,38 @@ const V=T.Vector3,up=new V(0,1,0),pi=Math.PI
 const black=0x22202a,white=0xfffcf1,metal=0xbcc9d4,ink=0x243044
 const gold=0xffcd60,brown=0x886137,green=0x468e31,lime=0xacf020,skin=0xffc499
 const mats=new Map(),sphere=new T.SphereGeometry(1,24,16),tube=new T.CylinderGeometry(1,1,1,14)
+const MAT_PROPS={
+ cloth:{roughness:.82,metalness:0},
+ skin:{roughness:.62,metalness:0},
+ hair:{roughness:.42,metalness:.04},
+ eye:{roughness:.08,metalness:.05},
+ metal:{roughness:.22,metalness:.85},
+ rubber:{roughness:.90,metalness:0},
+}
+const SKIN_HEX=new Set([skin,0xe4a57b,0xd99570,0xf2ab86])
 function add(parent,obj=new T.Group(),x=0,y=0,z=0){
  parent.add(obj);obj.position.set(x,y,z);return obj
 }
-function fabric(c){
- if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.74}))
- return mats.get(c)
+function fabric(c,kind){
+ const k=kind||(SKIN_HEX.has(c)?'skin':c===metal?'metal':'cloth')
+ const key=k+':'+c
+ if(!mats.has(key)){
+  const p=MAT_PROPS[k]||MAT_PROPS.cloth
+  const m=new T.MeshStandardMaterial({color:c,roughness:p.roughness,metalness:p.metalness})
+  m.userData.kind=k
+  mats.set(key,m)
+ }
+ return mats.get(key)
 }
-function mesh(p,geo,c,x,y,z){
- return add(p,new T.Mesh(geo,fabric(c)),x,y,z)
+function setMat(m,kind){
+ m.material=fabric(m.material.color.getHex(),kind)
+ return m
 }
-function oval(p,c,x,y,z,w,h=w,d=w){
- const m=mesh(p,sphere,c,x,y,z);m.scale.set(w,h,d);return m
+function mesh(p,geo,c,x,y,z,kind){
+ return add(p,new T.Mesh(geo,fabric(c,kind)),x,y,z)
+}
+function oval(p,c,x,y,z,w,h=w,d=w,kind){
+ const m=mesh(p,sphere,c,x,y,z,kind);m.scale.set(w,h,d);return m
 }
 function profile(p,c,points,depth){
  const curve=new T.SplineCurve(points.map(([y,r])=>new T.Vector2(r,y)))
@@ -30,8 +50,8 @@ function span(m,a,b,r){
  m.scale.set(r,a.distanceTo(b),r)
  m.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize())
 }
-function bar(p,c,r,a,b){
- const m=mesh(p,tube,c)
+function bar(p,c,r,a,b,kind){
+ const m=mesh(p,tube,c,0,0,0,kind)
  span(m,new V(...a),new V(...b),r)
  return m
 }
@@ -80,7 +100,13 @@ function alignSeam(m){
  m.rotateY(Math.atan2(-seamAxis.z,seamAxis.x))
 }
 const unitBox=new T.BoxGeometry(1,1,1)
-function tag(m,part){if(part)m.userData.part=part;return m}
+function tag(m,part){
+ if(part){
+  m.userData.part=part
+  if(part==='hair')setMat(m,'hair')
+ }
+ return m
+}
 function cube(p,c,x,y,z,w,h,d,part){
  const m=mesh(p,unitBox,c,x,y,z);m.scale.set(w,h,d);return tag(m,part)
 }
@@ -162,24 +188,26 @@ function cycle(root){
   const mount=z<0?fork:frame,axle=z<0?-.13:z
   const wheel=add(mount,undefined,0,.34,axle)
   wheels.push(wheel)
-  for(const [r,t,c] of [[.314,.026,black],[.281,.01,metal]]){
-   mesh(wheel,new T.TorusGeometry(r,t,10,42),c).rotation.y=pi/2
+  for(const [r,t,c,k] of [[.314,.026,black,'rubber'],[.281,.01,metal,'metal']]){
+   const ring=mesh(wheel,new T.TorusGeometry(r,t,10,42),c,0,0,0,k)
+   ring.rotation.y=pi/2
+   if(k==='metal')ring.userData.goldable=true
   }
-  for(let i=0;i<10;i++)bar(wheel,metal,.003,[0,0,0],[0,.28*Math.sin(i*pi/5),.28*Math.cos(i*pi/5)])
-  for(let s of [-1,1])bar(mount,paint,.016,[s*.042,.34,axle],[0,.76,z>0?.14:0])
+  for(let i=0;i<10;i++)bar(wheel,metal,.003,[0,0,0],[0,.28*Math.sin(i*pi/5),.28*Math.cos(i*pi/5)],'metal')
+  for(let s of [-1,1])bar(mount,paint,.016,[s*.042,.34,axle],[0,.76,z>0?.14:0],'metal').userData.goldable=true
  }
  const crank=[0,.32,0],seat=[0,.76,.14],stem=[0,.76,-.42]
- for(const [a,b] of [[seat,stem],[crank,seat],[crank,stem],[crank,[0,.34,.55]]])bar(frame,paint,.024,a,b)
- bar(frame,metal,.019,[0,.76,.14],[0,.88,.175])
- oval(frame,black,0,.87,.15,.104,.046,.16)
- oval(frame,0xec4435,0,.81,.245,.044,.028,.02)
- bar(fork,paint,.024,[0,.76,0],[0,1,.04])
- bar(fork,metal,.018,[-.29,1,.04],[.29,1,.04])
- for(const s of [-1,1])bar(fork,black,.023,[s*.17,1,.04],[s*.29,1,.04])
- mesh(frame,new T.TorusGeometry(.092,.014,8,24),ink,0,.32,0).rotation.y=pi/2
+ for(const [a,b] of [[seat,stem],[crank,seat],[crank,stem],[crank,[0,.34,.55]]])bar(frame,paint,.024,a,b,'metal').userData.goldable=true
+ bar(frame,metal,.019,[0,.76,.14],[0,.88,.175],'metal')
+ oval(frame,black,0,.87,.15,.104,.046,.16,'rubber')
+ oval(frame,0xec4435,0,.81,.245,.044,.028,.02,'eye')
+ bar(fork,paint,.024,[0,.76,0],[0,1,.04],'metal').userData.goldable=true
+ bar(fork,metal,.018,[-.29,1,.04],[.29,1,.04],'metal')
+ for(const s of [-1,1])bar(fork,black,.023,[s*.17,1,.04],[s*.29,1,.04],'rubber')
+ mesh(frame,new T.TorusGeometry(.092,.014,8,24),ink,0,.32,0,'metal').rotation.y=pi/2
  const pedals=[-1,1].map(s=>{
-  const arm=bar(frame,metal,.013,[s*.085,.32,0],[s*.085,.17,0])
-  const pad=oval(frame,black,s*.126,0,0,.057,.016,.054)
+  const arm=bar(frame,metal,.013,[s*.085,.32,0],[s*.085,.17,0],'metal')
+  const pad=oval(frame,black,s*.126,0,0,.057,.016,.054,'rubber')
   return foot=>{
    pad.position.set(s*.126,foot.y-.079,foot.z-.034)
    span(arm,new V(s*.085,.32,0),new V(s*.085,pad.position.y,pad.position.z),.014)
@@ -243,21 +271,37 @@ function studentHand(torso,s){
   })
  }}
 }
-// Bake rigid parts in their parent's local space. Animated subgroups stay independent.
-const uniformParts=new T.MeshStandardMaterial({vertexColors:true,roughness:.74})
+// Bake rigid parts per PBR material class in their parent's local space.
+const batchedMats=new Map()
+function batchedMat(kind){
+ if(!batchedMats.has(kind)){
+  const p=MAT_PROPS[kind]||MAT_PROPS.cloth
+  batchedMats.set(kind,new T.MeshStandardMaterial({vertexColors:true,roughness:p.roughness,metalness:p.metalness}))
+ }
+ return batchedMats.get(kind)
+}
 function batchRigidParts(parent){
  // Keep the double-sided shoulder panels, hood and nested lapel trim separate.
  const parts=parent.children.filter(o=>o.isMesh&&!o.children.length&&o.material.side===T.FrontSide&&o.geometry.attributes.uv)
- const geometries=parts.map(o=>{
-  o.updateMatrix()
-  const g=o.geometry.clone().applyMatrix4(o.matrix)
-  const color=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3)
-  for(let i=0;i<color.count;i++)o.material.color.toArray(color.array,i*3)
-  g.setAttribute('color',color)
-  return g
- })
+ if(!parts.length)return
+ const byKind=new Map()
+ for(const o of parts){
+  const k=o.material.userData?.kind||'cloth'
+  if(!byKind.has(k))byKind.set(k,[])
+  byKind.get(k).push(o)
+ }
  parent.remove(...parts)
- parent.add(new T.Mesh(mergeGeometries(geometries),uniformParts))
+ for(const [k,group] of byKind){
+  const geometries=group.map(o=>{
+   o.updateMatrix()
+   const g=o.geometry.clone().applyMatrix4(o.matrix)
+   const color=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3)
+   for(let i=0;i<color.count;i++)o.material.color.toArray(color.array,i*3)
+   g.setAttribute('color',color)
+   return g
+  })
+  parent.add(new T.Mesh(mergeGeometries(geometries),batchedMat(k)))
+ }
 }
 // Classic uniforms share the student skeleton and the existing backpack.
 const navy=0x141c32,coal=0x202126,sunflower=0xffd316
@@ -372,22 +416,22 @@ function student(root,girl,view,style=0,wardrobe){
    tag(oval(head,hair,s*.162,style===2?.008:.024,-.045,.026,style===2?.084:.056,.054),'hair')
   }
   // Bright glossy eyes with twin catchlights, eyebrows & soft blush cheeks.
-  oval(lids,0xfffdf6,s*.066,0,-.156,.028,.016,.012)
-  oval(lids,0x1f1713,s*.066,-.002,-.166,.014,.015,.008)
-  oval(lids,white,s*.062,.004,-.173,.0045)
-  oval(lids,white,s*.073,-.009,-.172,.0028)
+  oval(lids,0xfffdf6,s*.066,0,-.156,.028,.016,.012,'eye')
+  oval(lids,0x1f1713,s*.066,-.002,-.166,.014,.015,.008,'eye')
+  oval(lids,white,s*.062,.004,-.173,.0045,.0045,.0045,'eye')
+  oval(lids,white,s*.073,-.009,-.172,.0028,.0028,.0028,'eye')
   tag(bar(head,hair,.0065,[s*.044,.035,-.158],[s*.086,.038+(girl?.006:0),-.150]),'hair')
-  oval(head,0xf2ab86,s*.099,-.059,-.131,.023,.009,.006)
+  oval(head,0xf2ab86,s*.099,-.059,-.131,.023,.009,.006,'skin')
  }
  // Slim glasses on style 1 (both boy & girl).
  if(style===1){
   const gCol=girl?0x7c5a44:0x2b2d34
   for(const s of [-1,1]){
-   const rim=mesh(head,new T.TorusGeometry(.044,.006,6,18),gCol,s*.066,-.005,-.176)
+   const rim=mesh(head,new T.TorusGeometry(.044,.006,6,18),gCol,s*.066,-.005,-.176,'metal')
    rim.scale.set(1.06,.86,1)
-   bar(head,gCol,.004,[s*.112,-.002,-.172],[s*.170,.008,-.018])
+   bar(head,gCol,.004,[s*.112,-.002,-.172],[s*.170,.008,-.018],'metal')
   }
-  bar(head,gCol,.0045,[-.022,-.002,-.176],[.022,-.002,-.176])
+  bar(head,gCol,.0045,[-.022,-.002,-.176],[.022,-.002,-.176],'metal')
  }
  arc(head,0x9e5147,.004,[[-.038,-.094,-.154],[0,-.101,-.161],[.038,-.094,-.154]])
  // Hair back accessories: high ponytail (girl 0), twin low pigtails (girl 1), shoulder bob + clip (girl 2).
@@ -414,6 +458,8 @@ function student(root,girl,view,style=0,wardrobe){
  // The waistband bridges the jacket hem and both trouser legs.
  oval(torso,ink,0,-.052,0,.19*tw,.102,.116)
  if(view)for(const part of [head,lids,bag.pack,...Object.values(tops)])batchRigidParts(part)
+ const crownAnchor=view?add(head,undefined,0,style===1&&!girl?.245:.228,-.01):null
+ if(crownAnchor)crownAnchor.scale.set(1/.64,1/.68,1/.72)
  const sides=[-1,1].map((s,i)=>{
   const leg={side:s,wardrobe,part:'leg'},armTrim={side:s,wardrobe,part:'arm'}
   const thigh=taperLimb(root,ink,.083,.072,leg),shin=taperLimb(root,ink,.073,.052,leg)
@@ -433,11 +479,13 @@ function student(root,girl,view,style=0,wardrobe){
   const shoe=add(root)
   for(let i=0;i<3;i++)bar(shoe,0xb3c2cb,.004,[-.031,.039-i*.002,-.04-i*.019],[.031,.039-i*.002,-.04-i*.019])
   oval(shoe,white,0,-.012,-.038,.076,.056,.142)
-  oval(shoe,0xd1dce6,0,-.048,-.038,.079,.026,.146)
+  oval(shoe,0xd1dce6,0,-.048,-.038,.079,.026,.146,'rubber')
   tag(oval(shoe,girl?0xe27d6e:0x3f7894,0,.008,.052,.056,.030,.044),'shoeAcc')
   tag(oval(shoe,girl?0xe27d6e:0x3f7894,0,-.006,-.098,.052,.024,.040),'shoeAcc')
-  return (phase,amount,ride,run=0,first,step,jump)=>{
-   const swing=Math.sin(phase)*s*amount
+  return (phase,amount,ride,run=0,first,step,jump,extra=null)=>{
+   const sit=extra&&!ride?(extra.sit||0):0
+   const emote=extra&&!ride?extra.emote:null
+   const swing=Math.sin(phase)*s*amount*(1-sit)
    const hip=new V(s*.095*tw+torso.position.x,torso.position.y-.034,torso.position.z)
    shoe.rotation.x=0
    const foot=shoe.position
@@ -478,12 +526,21 @@ function student(root,girl,view,style=0,wardrobe){
     foot.z=T.MathUtils.lerp(foot.z,tuckZ,airB)
     shoe.rotation.x=T.MathUtils.lerp(shoe.rotation.x,-.34,airB)
    }
+   if(sit>.001){
+    foot.x=T.MathUtils.lerp(foot.x,s*.115*tw,sit)
+    foot.y=T.MathUtils.lerp(foot.y,.08,sit)
+    foot.z=T.MathUtils.lerp(foot.z,-.34,sit)
+    shoe.rotation.x=T.MathUtils.lerp(shoe.rotation.x,0,sit)
+   }
    // Two equal leg segments solve towards the ankle, knee bends forward.
    const delta=foot.clone().sub(hip),d=Math.min(.82,delta.length())
    const knee=hip.clone().lerp(foot,.5).addScaledVector(new V(0,-delta.z,delta.y),Math.sqrt(Math.max(0,.413**2-d*d/4))/Math.max(.001,d))
    thigh(hip,knee);shin(knee,foot)
    const wrist=hand.position,elbow=new V()
-   curl(ride?1:airB>.2?.35:.62*run)
+   const emEnv=emote?emote.env:0
+   const isWave=emote&&emote.name==='wave'&&s===1&&emEnv>.001
+   const isCheer=emote&&emote.name==='cheer'&&emEnv>.001
+   curl(ride?1:isWave?.08:isCheer?.45:airB>.2?.35:.62*run*(1-sit))
    if(ride){
     wrist.set(s*.231,1.037,.04).applyQuaternion(bike.fork.quaternion).add(bike.fork.position)
     wrist.sub(torso.position).applyAxisAngle(new V(1,0,0),-torso.rotation.x)
@@ -502,6 +559,22 @@ function student(root,girl,view,style=0,wardrobe){
     elbow.set(shoulder.x+flare,shoulder.y-.295*Math.cos(arm),-.295*Math.sin(arm))
     wrist.set(elbow.x-s*(.012+.046*run)+s*.06*airB,elbow.y-.272*Math.cos(arm+bend),elbow.z-.272*Math.sin(arm+bend))
     hand.rotation.set(arm+bend,0,0)
+    if(sit>.001){
+     elbow.lerp(new V(shoulder.x+s*.04,shoulder.y-.24,-.09),sit)
+     wrist.lerp(new V(s*.14*tw,.06,-.26),sit)
+     hand.rotation.x=T.MathUtils.lerp(hand.rotation.x,1.15,sit)
+    }
+    if(isWave){
+     const wag=Math.sin(emote.t*12)
+     elbow.lerp(new V(shoulder.x+.18,shoulder.y+.08,-.07),emEnv)
+     wrist.lerp(new V(shoulder.x+.24+.095*wag,shoulder.y+.34,-.11),emEnv)
+     hand.rotation.set(T.MathUtils.lerp(hand.rotation.x,pi-.15,emEnv),0,-.35*wag*emEnv)
+    }else if(isCheer){
+     const bob=Math.sin(emote.t*14)
+     elbow.lerp(new V(shoulder.x+s*.16,shoulder.y+.17,-.06),emEnv)
+     wrist.lerp(new V(shoulder.x+s*.28,shoulder.y+.42+.04*bob,-.08),emEnv)
+     hand.rotation.set(T.MathUtils.lerp(hand.rotation.x,pi,emEnv),0,s*.22*emEnv)
+    }
    }
    const cuffPt=wrist.clone().lerp(elbow,.18)
    cuff.quaternion.setFromUnitVectors(up,elbow.clone().sub(wrist).normalize())
@@ -509,30 +582,38 @@ function student(root,girl,view,style=0,wardrobe){
    upper(shoulder,elbow);sleeve(elbow,cuffPt);cuff.position.copy(cuffPt)
   }
  })
- return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump=null)=>{
+ const pose=(t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump=null,extra=null)=>{
   bike.fork.rotation.y=steer
   head.visible=!first
   bike.frame.visible=ride
+  const sit=extra&&!ride?(extra.sit||0):0
+  const emote=extra&&!ride?extra.emote:null
+  const emEnv=emote?emote.env:0
+  const cheerBounce=emote&&emote.name==='cheer'?.045*Math.abs(Math.sin(emote.t*7))*emEnv*(1-sit):0
   const airB=jump&&!ride?T.MathUtils.clamp((jump.y||0)/.16,0,1):0
   const airDir=jump&&!ride?T.MathUtils.clamp((jump.vy||0)/5.4,-1,1):0
   const rec=jump&&!ride?(jump.recoil||0):0
   if(ride)for(const w of bike.wheels)w.rotation.x=-phase*2.6
   if(ride)torso.position.set(0,T.MathUtils.lerp(.89,.993,amount),T.MathUtils.lerp(-.095,.15,amount))
-  else torso.position.set(-.025*amount*Math.cos(phase),
-   .89+amount*((.021-.06*run)*Math.cos(2*phase)-.012*run)+.003*(1-amount)*Math.sin(2.6*t)+.03*airB-.09*rec,0)
-  torso.rotation.x=ride?T.MathUtils.lerp(-.12,-.39,amount):-amount*(.082+.20*run)-.18*lean+airB*(-.10-.09*airDir)-.08*rec
-  if(step){
-   torso.position.y-=.055*amount
-   torso.rotation.x-=step.lean
+  else{
+   const baseY=.89+amount*((.021-.06*run)*Math.cos(2*phase)-.012*run)+.003*(1-amount)*Math.sin(2.6*t)+.03*airB-.09*rec+cheerBounce
+   torso.position.set(-.025*amount*Math.cos(phase)*(1-sit),T.MathUtils.lerp(baseY,.50+.003*Math.sin(2.4*t),sit),.06*sit)
   }
-  torso.rotation.z=ride?0:(.032+.015*run)*amount*Math.sin(phase)
-  torso.rotation.y=ride?0:-(.09+.055*run)*amount*Math.sin(phase-.12)
-  const idle=ride||first?0:1-amount
+  const standRx=ride?T.MathUtils.lerp(-.12,-.39,amount):-amount*(.082+.20*run)-.18*lean+airB*(-.10-.09*airDir)-.08*rec
+  torso.rotation.x=T.MathUtils.lerp(standRx,-.04,sit)+(emote&&emote.name==='cheer'?.06*emEnv:0)
+  if(step&&sit<.5){
+   torso.position.y-=.055*amount*(1-sit)
+   torso.rotation.x-=step.lean*(1-sit)
+  }
+  torso.rotation.z=ride?0:(.032+.015*run)*amount*Math.sin(phase)*(1-sit)+(emote&&emote.name==='wave'?-.05*emEnv:0)
+  torso.rotation.y=ride?0:-(.09+.055*run)*amount*Math.sin(phase-.12)*(1-sit)
+  const idle=ride||first?0:Math.max(1-amount,sit)
   lids.scale.y=1-.965*Math.pow(Math.max(0,Math.cos(1.63*t+.38*Math.sin(t))),175)
   head.rotation.y=-.74*torso.rotation.y+.12*idle*Math.sin(t*1.24)
   head.position.y=.706+.006*idle*Math.sin(2.9*t)-(ride?0:.045*lean)
   head.position.z=-.012-(ride?0:.115*lean)
-  head.rotation.x=-torso.rotation.x*.8+.02*Math.sin(t*2)
+  head.rotation.x=-torso.rotation.x*.8+.02*Math.sin(t*2)+(emote&&emote.name==='cheer'?.12*emEnv:0)
+  head.rotation.z=emote&&emote.name==='wave'?-.09*emEnv:0
   tail.rotation.x=(.22+.24*run)*amount*Math.cos(phase*2)+.26*run+.05*Math.sin(t*2.4)-airDir*.34*airB+.15*rec
   tail.rotation.z=(.08+.06*run)*amount*Math.sin(phase)
   for(const pt of twinTails){
@@ -540,11 +621,14 @@ function student(root,girl,view,style=0,wardrobe){
    pt.rotation.z=(.07+.05*run)*amount*Math.sin(phase)
   }
   // Lively subtle backpack bounce & girl charm sway + jump lag.
-  bag.pack.position.y=.24+(.012+.018*run)*amount*Math.sin(phase*2)-airDir*.026*airB+.015*rec
-  bag.pack.rotation.x=ride?-.04:-(.035+.05*run)*amount*Math.cos(phase*2)-airDir*.08*airB
-  if(bag.charm)bag.charm.rotation.z=(.18+.18*run)*amount*Math.sin(phase-.4)+.06*Math.sin(t*3)+airB*.22*Math.sin(t*9)
-  sides.forEach(f=>f(phase,amount,ride,run,first,step,jump))
+  bag.pack.position.y=.24+(.012+.018*run)*amount*Math.sin(phase*2)*(1-sit)-airDir*.026*airB+.015*rec
+  bag.pack.rotation.x=ride?-.04:-(.035+.05*run)*amount*Math.cos(phase*2)*(1-sit)-airDir*.08*airB
+  if(bag.charm)bag.charm.rotation.z=(.18+.18*run)*amount*Math.sin(phase-.4)*(1-sit)+.06*Math.sin(t*3)+airB*.22*Math.sin(t*9)
+  sides.forEach(f=>f(phase,amount,ride,run,first,step,jump,extra))
  }
+ pose.crownAnchor=crownAnchor
+ pose.bikeFrame=bike.frame
+ return pose
 }
 
 const cheekZ=x=>-.162+4.25*x*x
@@ -677,6 +761,8 @@ function baby(root,girl,view){
  const body=add(rig,undefined,0,.39,0),skin=babySkin(body)
  const eyes=add(body),{face,jaw}=smile(body)
  add(body,view,0,.895,-.178)
+ const crownAnchor=view?add(body,undefined,0,.955,.01):null
+ if(crownAnchor)crownAnchor.scale.setScalar(.92)
  const mouth=add(body)
  // Deadpan subtle horizontal slit tucked under the softly protruding snout (Fig. 5).
  arc(mouth,0x4b2c25,.0024,[[-.050,.831,-.167],[-.028,.833,-.188],[0,.834,-.195],[.028,.833,-.188],[.050,.831,-.167]])
@@ -686,9 +772,9 @@ function baby(root,girl,view){
   const eye=add(eyes,undefined,.084*s,.898,-.108)
   eye.rotation.y=-s*.56
   eye.rotation.z=-s*.24
-  oval(eye,0x9ba97d,0,0,0,.039,.043,.025)
-  oval(eye,0x11100d,-s*.010,-.003,-.022,.021,.022,.009)
-  oval(eye,white,-s*.015,.006,-.029,.0038)
+  oval(eye,0x9ba97d,0,0,0,.039,.043,.025,'eye')
+  oval(eye,0x11100d,-s*.010,-.003,-.022,.021,.022,.009,'eye')
+  oval(eye,white,-s*.015,.006,-.029,.0038,.0038,.0038,'eye')
   const arm=babyArm(body,s),hand=add(body)
   oval(hand,paw,0,0,0,.054,.048,.036)
   for(let i=-1;i<=1;i++)oval(hand,paw,-s*(.059-.007*i*i),.022*i,-.014,.046,.013,.017).rotation.z=s*(.18-.082*i)
@@ -714,13 +800,19 @@ function baby(root,girl,view){
   oval(foot,paw,0,-.010,-.032,.074,.032,.112)
   oval(foot,paw,0,.008,.004,.044,.036,.054)
   for(let i=-1;i<=1;i++)oval(foot,paw,.046*i,-.018,-.108+.015*i*i,.028,.020,.072)
-  return (t,phase,amount,flight,ha,pulse,run=0,step)=>{
+  return (t,phase,amount,flight,ha,pulse,run=0,step,extra=null)=>{
+   const sit=extra&&!flight?(extra.sit||0):0
+   const emote=extra&&!flight&&!ha?extra.emote:null
    eye.scale.y=1-.93*Math.pow(Math.max(0,Math.cos(1.78*t)),180)
-   const swing=s*Math.sin(phase)*amount,lift=Math.max(0,s*Math.cos(phase))*amount
+   const swing=s*Math.sin(phase)*amount*(1-sit),lift=Math.max(0,s*Math.cos(phase))*amount*(1-sit)
    leg.rotation.x=(.58+.16*run)*swing
    leg.rotation.z=0
    leg.position.y=.43+(body.position.y-.39)+(.042+.028*run)*lift-.14*(1-Math.cos(leg.rotation.x))
    foot.rotation.x=-(.74+.14*run)*leg.rotation.x-(.20+.08*run)*lift
+   if(sit>.001){
+    leg.rotation.x=T.MathUtils.lerp(leg.rotation.x,-1.18,sit)
+    foot.rotation.x=T.MathUtils.lerp(foot.rotation.x,.55,sit)
+   }
    if(step){
     const p=step(s)
     leg.rotation.x=Math.asin(T.MathUtils.clamp(p.forward/.379,-1,1))
@@ -762,7 +854,12 @@ function baby(root,girl,view){
     elbow.set(s*(.299+.017*press),.395+.036*press,-.16)
     wrist.set(s*(.164+.014*press),.323+.026*press+.009*s,-.314+.012*press)
     hand.rotation.z=s*(.13+.105*press)
-   }else if(amount){
+   }else if(emote&&emote.env>.001&&(emote.name==='cheer'||(emote.name==='wave'&&s===1))){
+    const w=emote.env,wag=Math.sin(emote.t*(emote.name==='wave'?12:14))
+    elbow.lerp(new V(s*(.34+.03*wag),.64,-.06),w)
+    wrist.lerp(new V(s*(.42+.07*wag),.84+.04*wag,-.10),w)
+    hand.rotation.set(0,-s*.28,s*.45*w)
+   }else if(amount&&sit<.5){
     // Relaxed curved arm swing -> energetic higher pumping arms when running.
     const lead=s*Math.sin(phase+.2),trail=s*Math.sin(phase-.2)
     elbow.lerp(new V(s*(.33+.025*run),.39+.045*lead*lead+.03*run,(.18+.06*run)*lead+.05*run),amount)
@@ -772,8 +869,9 @@ function baby(root,girl,view){
    arm(elbow,wrist)
   }
  })
- return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step)=>{
+ const pose=(t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump=null,extra=null)=>{
   const ha=remaining>0,elapsed=3-remaining
+  const sit=extra&&!flight?(extra.sit||0):0
   const strength=ha?T.MathUtils.smoothstep(elapsed,0,.32)*T.MathUtils.smoothstep(remaining,0,.32):0
   const pulse=elapsed*17+.62*Math.sin(elapsed*5),beat=Math.sin(pulse)
   const rocking=Math.sin(elapsed*5.9-.9)
@@ -796,17 +894,22 @@ function baby(root,girl,view){
    pivot.position.y=.66
    pivot.rotation.set(0,0,-(.095+.065*run)*Math.sin(phase)*amount)
   }
-  body.rotation.x=ha?strength*(.205+.205*rocking+.064*beat):-amount*(.105+.165*run)-(flight?0:.42*lean)
+  const airB=jump&&!flight?T.MathUtils.clamp((jump.y||0)/.16,0,1):0
+  const airDir=jump&&!flight?T.MathUtils.clamp((jump.vy||0)/5.4,-1,1):0
+  const rec=jump&&!flight?(jump.recoil||0):0
+  body.rotation.x=(ha?strength*(.205+.205*rocking+.064*beat):-amount*(.105+.165*run)-(flight?0:.42*lean))-.12*airDir*airB+.08*rec
   body.rotation.y=ha?.081*strength*Math.sin(elapsed*5):-(.145+.065*run)*amount*Math.sin(phase)
   body.rotation.z=ha?.092*strength*Math.sin(elapsed*4):.045*amount*Math.cos(phase)
-  body.position.y=.39+(ha?strength*(.015*beat-.022*(1-rocking)):(.024+.022*run)*Math.abs(Math.sin(phase))*amount)
-  body.scale.z=1+(ha?strength*.041*beat:.011*Math.sin(t*3))
-  if(step){
+  body.position.y=.39-.14*sit-.045*rec+(ha?strength*(.015*beat-.022*(1-rocking)):(.024+.022*run)*Math.abs(Math.sin(phase))*amount*(1-sit))
+  body.scale.set(1-.04*airB+.06*rec,1+.08*airB-.1*rec,1+(ha?strength*.041*beat:.011*Math.sin(t*3))-.04*airB+.06*rec)
+  if(step&&sit<.5){
    pivot.rotation.z*=.35
    body.rotation.x-=step.lean
   }
-  sides.forEach(f=>f(t,phase,amount,flight,ha,pulse,run,step))
+  sides.forEach(f=>f(t,phase,amount,flight,ha,pulse,run,step,extra))
  }
+ pose.crownAnchor=crownAnchor
+ return pose
 }
 // Use the player rig for pedestrians and cyclists, with shared low-poly geometry.
 // X/Z coordinates are straight, unobstructed stretches on the walk grid.
@@ -818,7 +921,7 @@ export function campusStudents(scene,camera,frustum,wardrobe){
   ['x',40.8,-138,-48,4.5],['z',225,-17,180,4.7]
  ]
  const routes=Array.from({length:47},(_,j)=>paths[j<34?j%6:6+(j-34)%5])
- const batches=new Map(),material=new T.MeshLambertMaterial()
+ const batches=new Map(),material=new T.MeshStandardMaterial({roughness:.78,metalness:.04})
  const geoSig=g=>{
   if(g===sphere)return 'S'
   if(g===tube)return 'T'
@@ -883,16 +986,78 @@ export function campusStudents(scene,camera,frustum,wardrobe){
   return 2*(path[3]-path[2])*(index+.25)/peers
  })
  const people=routes.map(()=>new V()),passSide=new Int8Array(routes.length)
- return (t,player)=>{
+ const SCHEDULE={
+  morning:{density:.82,pace:1.08},
+  class:{density:.35,pace:.94},
+  break:{density:1,pace:1.12},
+  lunch:{density:1,pace:1.16},
+  afterschool:{density:1,pace:1.18},
+  evening:{density:.35,pace:.90},
+ }
+ const BELL_LINES=[
+  '叮铃铃——借过借过，要迟到啦！',
+  '骑这么快，赶着去三教占座吗？',
+  '哇，这车铃声一下就回高中了！',
+  '小心前面减速带呀同学！',
+ ]
+ const CHAT_LINES=[
+  '下节数学作业写完没？借我参考一下！',
+  '食堂一楼瓦罐汤快卖光啦，快冲！',
+  '去北球场打会儿球不？差一个人！',
+  '三教302风扇好凉快，待会去吹吹风',
+  '放学一起去吃临川牛杂粉不？加个蛋！',
+  '昨晚物理大题最后两问也太难了吧…',
+  '待会儿若士楼有讲座，记得早点占前排',
+  '北湖边风好舒服，背书效率翻倍！',
+  '风雨操场今天有羽毛球赛，去看看不？',
+  '听说体测又要跑1000米，先去田径场练练',
+  '南门校友信箱好多学长学姐的留言诶',
+  '快打上课铃了，赶紧往子固楼跑！',
+ ]
+ let schedulePhase='break',lastT=null,globalChatCooldown=0,lineIdx=0,frame=0
+ const rank=routes.map((_,j)=>((j*17+5)%routes.length)/routes.length)
+ const presence=Float32Array.from(routes,()=>1)
+ const npcTravel=Float64Array.from(phases)
+ const cooldownUntil=new Float64Array(routes.length)
+ const greet=routes.map(()=>null)
+ const npcCache=routes.map(()=>({valid:false,contact:new Float32Array(16),count:0,batches:[],mats:[],cols:[]}))
+ if(Array.isArray(wardrobe))wardrobe.push(()=>{for(const c of npcCache)c.valid=false})
+ const update=(t,player)=>{
+  const dt=lastT===null?.016:T.MathUtils.clamp(t-lastT,0,.1)
+  lastT=t
+  const f=frame++
+  const cfg=SCHEDULE[schedulePhase]||SCHEDULE.break
   contacts.count=0
   for(const b of batches.values())b.mesh.count=0
   routes.forEach(([axis,fixed,lo,hi,speed],j)=>{
-   const ride=speed>3,span=hi-lo,travel=t*speed+phases[j]
+   const ride=speed>3,span=hi-lo
+   const active=rank[j]<cfg.density
+   presence[j]=T.MathUtils.damp(presence[j],active?1:0,3.8,dt)
+   const g=greet[j],greeting=!!(g&&t<g.until)
+   if(!greeting){
+    if(g)greet[j]=null
+    npcTravel[j]+=dt*speed*cfg.pace
+   }
+   const travel=npcTravel[j]
    const u=travel%(2*span),forward=u<span,p=lo+(forward?u:2*span-u)
    // Opposite flows keep right and change lanes gradually at each turnaround.
    const lane=fixed+(forward?1:-1)*.55*T.MathUtils.smoothstep(Math.min(p-lo,hi-p),0,1.6)
    if(axis==='z')position.set(lane,.055,p)
    else position.set(p,.055,lane)
+   const distant=!player||camera.position.y>25||((position.x-player.x)**2+(position.z-player.z)**2>3025)
+   const cache=npcCache[j]
+   if(distant&&cache.valid&&(j+f)%3!==0){
+    people[j].copy(position)
+    if(presence[j]<.02)return
+    if(position.distanceTo(camera.position)>180||!frustum.intersectsSphere(bounds))return
+    contacts.instanceMatrix.array.set(cache.contact,contacts.count++*16)
+    for(let k=0;k<cache.count;k++){
+     const m=cache.batches[k].mesh,idx=m.count++
+     m.instanceMatrix.array.set(cache.mats[k],idx*16)
+     m.instanceColor.array.set(cache.cols[k],idx*3)
+    }
+    return
+   }
    if(player&&player.y<1.7){
     const across=axis==='z'?'x':'z',gap=lane-player[across],ahead=Math.abs(p-player[axis])
     const width=ride?1.25:.88
@@ -905,6 +1070,7 @@ export function campusStudents(scene,camera,frustum,wardrobe){
    }else passSide[j]=0
    // Resolve remaining overlaps before culling, including riders sharing a path.
    for(let i=0;i<j;i++){
+    if(presence[i]<.05)continue
     const other=people[i],dx=position.x-other.x,dz=position.z-other.z
     const gap=ride?1.42:.78
     if(dx*dx+dz*dz>=gap*gap)continue
@@ -913,17 +1079,24 @@ export function campusStudents(scene,camera,frustum,wardrobe){
     else{position.x+=dx*(gap/d-1);position.z+=dz*(gap/d-1)}
    }
    people[j].copy(position)
+   if(presence[j]<.02){cache.valid=false;return}
    const distance=position.distanceTo(camera.position)
-   if(distance>180||!frustum.intersectsSphere(bounds))return
+   if(distance>180||!frustum.intersectsSphere(bounds)){cache.valid=false;return}
    const rig=rigIds[j],girl=Math.floor(rig/3),variant=rig%3
    const {group,pose,pieces}=rigs[rig]
    group.position.copy(position)
-   group.rotation.y=(axis==='z'?0:pi/2)+(forward?pi:0)
-   group.scale.setScalar(.90+(j%5)*.019)
+   const baseYaw=(axis==='z'?0:pi/2)+(forward?pi:0)
+   const gEnv=greeting?T.MathUtils.smoothstep(t-g.started,0,.22)*(1-T.MathUtils.smoothstep(t,g.until-.28,g.until)):0
+   const dyaw=greeting?Math.atan2(Math.sin(g.faceYaw-baseYaw),Math.cos(g.faceYaw-baseYaw)):0
+   group.rotation.y=baseYaw+(ride?0:dyaw*gEnv)
+   const sc=(.90+(j%5)*.019)*presence[j]
+   group.scale.setScalar(sc)
    footPrint.rotation.y=group.rotation.y
-   footPrint.scale.set(ride?.86:1.1,1,ride?2.3:1.12)
+   footPrint.scale.set((ride?.86:1.1)*presence[j],1,(ride?2.3:1.12)*presence[j])
    contacts.setMatrixAt(contacts.count++,footPrint.matrix.compose(position,footPrint.quaternion,footPrint.scale))
-   pose(t+j,travel/(ride?.884:.72/pi)+j,1,ride,null,0)
+   if(distant)cache.contact.set(footPrint.matrix.elements)
+   const extra=greeting&&!ride?{sit:0,emote:{name:'wave',t:t-g.started,env:gEnv}}:null
+   pose(t+j,travel/(ride?.884:.72/pi)+j,greeting&&!ride?1-gEnv:1,ride,null,0,0,false,0,0,null,null,extra)
    group.updateMatrixWorld()
    // Keep individual skin tones and accessories when changing uniforms.
    complexion.set([0xf1be92,0xd9a782,0xffccab][j%3])
@@ -932,6 +1105,7 @@ export function campusStudents(scene,camera,frustum,wardrobe){
    const bp=bagPals[(j*3+girl*2+variant)%bagPals.length]
    bagMainCol.set(bp[0]);bagSubCol.set(bp[1]);bagStrapCol.set(bp[2])
    shoeAccCol.set(shoePals[(j+variant*2)%shoePals.length])
+   let ck=0
    for(const {o,batch,detail} of pieces){
     if(!o.visible||detail&&distance>32||o.geometry===phalanx&&distance>12)continue
     const m=batch.mesh
@@ -944,10 +1118,20 @@ export function campusStudents(scene,camera,frustum,wardrobe){
      :pt==='bagSub'?bagSubCol
      :pt==='bagStrap'?bagStrapCol
      :pt==='shoeAcc'?shoeAccCol
-     :o.material===mats.get(skin)?complexion
+     :o.material.userData?.kind==='skin'?complexion
      :o.material.color
     m.setColorAt(m.count++,col)
+    if(distant){
+     cache.batches[ck]=batch
+     let cm=cache.mats[ck];if(!cm)cm=cache.mats[ck]=new Float32Array(16)
+     cm.set(o.matrixWorld.elements)
+     let cc=cache.cols[ck];if(!cc)cc=cache.cols[ck]=new Float32Array(3)
+     cc[0]=col.r;cc[1]=col.g;cc[2]=col.b
+     ck++
+    }
    }
+   if(distant){cache.count=ck;cache.valid=true}
+   else cache.valid=false
   })
   contacts.instanceMatrix.needsUpdate=true
   for(const {mesh} of batches.values())if(mesh.count){
@@ -958,6 +1142,33 @@ export function campusStudents(scene,camera,frustum,wardrobe){
    }
   }
  }
+ update.setSchedulePhase=phase=>{
+  if(SCHEDULE[phase])schedulePhase=phase
+  return schedulePhase
+ }
+ update.getSchedulePhase=()=>schedulePhase
+ update.interactNear=(playerPos,triggerType='walk')=>{
+  if(!playerPos||lastT===null)return null
+  const t=lastT
+  if(Math.abs((playerPos.y||0)-.055)>2.2)return null
+  if(t<globalChatCooldown)return null
+  const maxR=triggerType==='bell'?7.5:4.2
+  let best=-1,bestD=maxR
+  for(let j=0;j<routes.length;j++){
+   if(presence[j]<.5||t<cooldownUntil[j])continue
+   const p=people[j],d=Math.hypot(p.x-playerPos.x,p.z-playerPos.z)
+   if(d<bestD){bestD=d;best=j}
+  }
+  if(best<0)return null
+  const p=people[best]
+  greet[best]={started:t,until:t+2.2,faceYaw:Math.atan2(-(playerPos.x-p.x),-(playerPos.z-p.z))}
+  cooldownUntil[best]=t+14
+  globalChatCooldown=t+(triggerType==='walk'?2.5:.8)
+  const pool=triggerType==='bell'?BELL_LINES:CHAT_LINES
+  const text=pool[(lineIdx++)%pool.length]
+  return {npcPos:new V(p.x,p.y+1.85,p.z),text,npcIndex:best}
+ }
+ return update
 }
 
 function shadowMaterial(){
@@ -967,54 +1178,334 @@ function shadowMaterial(){
  return new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false})
 }
 
-export function makePlayer(scene,wardrobe){
- const root=add(scene),models=[student,student,baby].map((create,i)=>{
+function buildCrownMesh(){
+ const g=new T.Group()
+ const gm=new T.MeshStandardMaterial({color:0xf4c542,metalness:.82,roughness:.22})
+ const band=new T.Mesh(new T.CylinderGeometry(.094,.086,.042,16,1,true),gm)
+ band.material=gm.clone();band.material.side=T.DoubleSide
+ g.add(band)
+ const rim=new T.Mesh(new T.TorusGeometry(.088,.009,6,18),gm)
+ rim.rotation.x=pi/2;rim.position.y=-.018;g.add(rim)
+ for(let i=0;i<3;i++){
+  const a=-pi/2+(i-1)*.92
+  const px=Math.sin(a)*.086,pz=-Math.cos(a)*.086
+  const h=i===1?.095:.07
+  const spike=new T.Mesh(new T.ConeGeometry(.032,h,8),gm)
+  spike.position.set(px,.018+h*.42,pz);g.add(spike)
+  const tip=new T.Mesh(new T.SphereGeometry(.014,8,6),gm)
+  tip.position.set(px,.018+h*.88,pz);g.add(tip)
+ }
+ const gemMat=new T.MeshStandardMaterial({color:0xeb2f4f,emissive:0x780d22,emissiveIntensity:.7,roughness:.12,metalness:.1})
+ const gem=new T.Mesh(new T.OctahedronGeometry(.019,0),gemMat)
+ gem.position.set(0,.008,-.094);g.add(gem)
+ g.rotation.z=-.15;g.visible=false
+ return g
+}
+
+function beeStripeTex(){
+ const c=document.createElement('canvas');c.width=128;c.height=64
+ const ctx=c.getContext('2d')
+ ctx.fillStyle='#ffd23f';ctx.fillRect(0,0,128,64)
+ ctx.fillStyle='#3a2318'
+ ctx.fillRect(0,22,128,10);ctx.fillRect(0,40,128,10);ctx.fillRect(0,55,128,9)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
+ return tex
+}
+
+function buildMiniBeePet(){
+ const g=new T.Group()
+ const body=new T.Mesh(new T.SphereGeometry(.088,16,12),new T.MeshStandardMaterial({map:beeStripeTex(),roughness:.58,metalness:.04}))
+ body.scale.set(1.04,.94,1.22);body.rotation.x=pi*.42;g.add(body)
+ const head=new T.Mesh(new T.SphereGeometry(.068,14,10),new T.MeshStandardMaterial({color:0xffd84d,roughness:.55}))
+ head.position.set(0,.028,-.072);g.add(head)
+ const eyeM=new T.MeshStandardMaterial({color:0x1b1412,roughness:.08,metalness:.1})
+ const hlM=new T.MeshBasicMaterial({color:0xffffff})
+ const cheekM=new T.MeshBasicMaterial({color:0xff9aa8})
+ for(const s of [-1,1]){
+  const e=new T.Mesh(new T.SphereGeometry(.016,8,6),eyeM);e.position.set(s*.028,.038,-.13);g.add(e)
+  const h=new T.Mesh(new T.SphereGeometry(.0055,6,5),hlM);h.position.set(s*.024,.044,-.143);g.add(h)
+  const ch=new T.Mesh(new T.SphereGeometry(.012,6,5),cheekM);ch.scale.set(1.2,.65,.4);ch.position.set(s*.042,.016,-.122);g.add(ch)
+  const ant=new T.Mesh(new T.CylinderGeometry(.0035,.0035,.046,5),eyeM)
+  ant.position.set(s*.024,.098,-.082);ant.rotation.set(-.35,0,-s*.28);g.add(ant)
+  const tip=new T.Mesh(new T.SphereGeometry(.01,6,5),head.material);tip.position.set(s*.033,.119,-.09);g.add(tip)
+ }
+ const sting=new T.Mesh(new T.ConeGeometry(.018,.048,8),eyeM)
+ sting.rotation.x=pi*.58;sting.position.set(0,-.028,.122);g.add(sting)
+ const wingMat=new T.MeshBasicMaterial({color:0xf8fcff,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false})
+ const wingGeo=new T.CircleGeometry(.058,12)
+ const wings=[]
+ for(const s of [-1,1]){
+  const piv=new T.Group();piv.position.set(s*.042,.072,-.005)
+  const w1=new T.Mesh(wingGeo,wingMat);w1.scale.set(1.28,.66,1);w1.position.set(s*.064,0,.012);w1.rotation.set(-.35,s*.25,0);piv.add(w1)
+  const w2=new T.Mesh(wingGeo,wingMat);w2.scale.set(.86,.48,1);w2.position.set(s*.044,-.014,.042);w2.rotation.set(-.2,s*.4,0);piv.add(w2)
+  g.add(piv);wings.push({piv,s})
+ }
+ g.visible=false
+ return {group:g,wings}
+}
+
+function makeTrailPool(scene){
+ const N=18
+ const mesh=new T.InstancedMesh(new T.SphereGeometry(.095,8,6),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.68,depthWrite:false}),N)
+ mesh.frustumCulled=false;mesh.visible=false
+ const life=new Float32Array(N),pos=Array.from({length:N},()=>new V())
+ const tmpM=new T.Matrix4(),tmpS=new V(),tmpQ=new T.Quaternion(),col=new T.Color()
+ for(let i=0;i<N;i++){
+  col.setHSL((i/N),0.92,0.68)
+  mesh.setColorAt(i,col)
+  mesh.setMatrixAt(i,tmpM.makeScale(0,0,0))
+ }
+ if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+ mesh.instanceMatrix.needsUpdate=true
+ scene.add(mesh)
+ let head=0,acc=0,active=false
+ return {
+  clear(){active=false;life.fill(0);mesh.visible=false},
+  update(dt,enabled,moving,origin,t){
+   let any=false
+   if(enabled&&moving){
+    acc+=dt
+    if(acc>.038){
+     acc=0
+     life[head]=1
+     pos[head].set(origin.x+(Math.random()-.5)*.22,origin.y+.24+Math.random()*.18,origin.z+(Math.random()-.5)*.22)
+     col.setHSL((t*.65+head*.055)%1,0.95,0.66)
+     mesh.setColorAt(head,col)
+     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+     head=(head+1)%N
+    }
+   }
+   for(let i=0;i<N;i++){
+    if(life[i]>0){
+     life[i]=Math.max(0,life[i]-dt*1.45)
+     const sc=life[i]*1.15
+     if(sc>.02){any=true;pos[i].y+=dt*.22;tmpS.set(sc,sc*.72,sc)}
+     else tmpS.set(0,0,0)
+     mesh.setMatrixAt(i,tmpM.compose(pos[i],tmpQ,tmpS))
+    }else tmpM.makeScale(0,0,0),mesh.setMatrixAt(i,tmpM)
+   }
+   active=any
+   mesh.visible=any
+   if(any)mesh.instanceMatrix.needsUpdate=true
+  }
+ }
+}
+
+function makeFireworkPool(scene){
+ const N=36
+ const mesh=new T.InstancedMesh(new T.BoxGeometry(.075,.075,.032),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92,depthWrite:false}),N)
+ mesh.frustumCulled=false;mesh.visible=false
+ const life=new Float32Array(N),vel=Array.from({length:N},()=>new V()),pos=Array.from({length:N},()=>new V())
+ const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpS=new V(),col=new T.Color()
+ const palette=[0xff5e7e,0xffd23f,0x3be8b0,0x5ec8ff,0xc780ff,0xff9f43]
+ scene.add(mesh)
+ let running=false
+ return {
+  trigger(origin){
+   for(let i=0;i<N;i++){
+    const a=Math.random()*pi*2,sp=1.1+Math.random()*2.6
+    pos[i].set(origin.x,origin.y+2.25,origin.z)
+    vel[i].set(Math.cos(a)*sp,2.6+Math.random()*2.8,Math.sin(a)*sp)
+    life[i]=.95+Math.random()*.55
+    col.setHex(palette[i%palette.length])
+    mesh.setColorAt(i,col)
+   }
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+   running=true;mesh.visible=true
+  },
+  update(dt){
+   if(!running)return
+   let any=false
+   for(let i=0;i<N;i++){
+    if(life[i]>0){
+     life[i]=Math.max(0,life[i]-dt)
+     vel[i].y-=5.8*dt
+     vel[i].multiplyScalar(1-Math.min(.5,dt*.8))
+     pos[i].addScaledVector(vel[i],dt)
+     const sc=Math.min(1,life[i]*1.35)
+     if(sc>.02){any=true;tmpE.set(life[i]*7+i,life[i]*5,i);tmpQ.setFromEuler(tmpE);tmpS.set(sc,sc,sc)}
+     else tmpS.set(0,0,0)
+     mesh.setMatrixAt(i,tmpM.compose(pos[i],tmpQ,tmpS))
+    }else mesh.setMatrixAt(i,tmpM.makeScale(0,0,0))
+   }
+   running=any;mesh.visible=any
+   mesh.instanceMatrix.needsUpdate=true
+  }
+ }
+}
+
+export function makePlayer(scene,wardrobe=[],initialStyle){
+ const STYLE_KEY='campus.playerStyle'
+ const normStyle=v=>((Math.floor(Number(v))||0)%3+3)%3
+ let currentStyle=0
+ if(initialStyle!==undefined&&initialStyle!==null){
+  currentStyle=normStyle(initialStyle)
+ }else{
+  try{
+   const saved=localStorage.getItem(STYLE_KEY)
+   if(saved!==null)currentStyle=normStyle(saved)
+  }catch{}
+ }
+ let lastOutfit='winter'
+ if(Array.isArray(wardrobe))wardrobe.push(choice=>{lastOutfit=choice})
+ const root=add(scene)
+ const goldBikeMat=new T.MeshStandardMaterial({color:0xf4c542,metalness:.78,roughness:.24})
+ const styleCache=[new Map(),new Map()]
+ let equipped={head:null,pet:null,bike:null,trail:null,emote:null}
+ const applyBikePaint=entry=>{
+  if(!entry||!entry.goldParts)return
+  const useGold=equipped.bike==='goldBike'
+  for(const {mesh,origMat} of entry.goldParts)mesh.material=useGold?goldBikeMat:origMat
+ }
+ const buildStudentModel=(id,style)=>{
+  if(styleCache[id].has(style))return styleCache[id].get(style)
   const group=add(root)
-  if(i===1)group.scale.setScalar(.956)
+  if(id===1)group.scale.setScalar(.956)
+  group.visible=false
   const view=new T.Object3D()
-  return {group,view,pose:create(group,i===1,view,0,wardrobe)}
- })
+  const localWardrobe=[]
+  const pose=student(group,id===1,view,style,localWardrobe)
+  if(Array.isArray(wardrobe))wardrobe.push(...localWardrobe)
+  localWardrobe.forEach(fn=>fn(lastOutfit))
+  const goldParts=[]
+  if(pose.bikeFrame)pose.bikeFrame.traverse(o=>{
+   if(o.isMesh&&o.userData.goldable)goldParts.push({mesh:o,origMat:o.material})
+  })
+  const entry={group,view,pose,goldParts}
+  applyBikePaint(entry)
+  styleCache[id].set(style,entry)
+  return entry
+ }
+ const babyGroup=add(root),babyView=new T.Object3D()
+ const babyModel={group:babyGroup,view:babyView,pose:baby(babyGroup,false,babyView),goldParts:[]}
+ const models=[buildStudentModel(0,currentStyle),buildStudentModel(1,currentStyle),babyModel]
+ const crownMesh=buildCrownMesh()
+ const beePet=buildMiniBeePet()
+ root.add(beePet.group)
+ const trailPool=makeTrailPool(scene)
+ const fireworkPool=makeFireworkPool(scene)
  const shadow=add(root,new T.Mesh(new T.PlaneGeometry(1,1),shadowMaterial()))
  shadow.rotation.x=-pi/2
  let phase=0,amount=0,stroke=0,run=0
- return {root,eye:(id,out)=>models[id].view.getWorldPosition(out),pose(dt,t,id,distance,ride,flight,remaining,sprint=false,first=false,tilt=0,steer=0,steps,jump=null){
-  if(flight)stroke+=dt*(4.35+1.45*flight.speed+1.8*Math.abs(flight.rise))
-  else stroke=0
-  const airJump=!!(jump&&jump.y>.001&&!ride)
-  run=T.MathUtils.damp(run,sprint&&!remaining&&!flight&&!ride?1:0,10,dt)
-  const stride=id===2?.39:.52
-  const rate=steps?pi/stride:id===2?(3.9-.65*run):pi/(.72+.58*run)
-  if(!remaining&&!flight&&!airJump)phase+=ride?distance/.884:Math.min(dt*(14+4*run),distance*rate)
-  amount=T.MathUtils.damp(amount,distance>.001&&!remaining&&!flight&&!airJump?1:0,14,dt)
-  if(airJump){
-   const sc=Math.max(.55,1-jump.y*.38)
-   shadow.scale.set(1.32*sc,1.1*sc,1)
-   shadow.position.y=-jump.y
-  }else{
-   shadow.scale.set(ride?.92:1.32,ride?2.48:1.1,1)
-   shadow.position.y=0
-  }
-  shadow.visible=!flight
-  models.forEach(({group},i)=>group.visible=i===id)
-  const lean=first?T.MathUtils.smoothstep(tilt,.92,1.5):0
-  let step
-  if(steps&&!airJump){
-   const scale=models[id].group.scale.x
-   step=s=>{
-    const cycle=((phase+pi/2)/pi+(s<0?1:0))%2
-    const u=cycle%1,span=stride*amount,side=s*(id===2?.152:.1)
-    let forward=(.5-u)*span,y
-    if(cycle<1){
-     const from=forward-span,to=forward+span
-     const a=steps.height(from,side),b=steps.height(to,side)
-     forward=T.MathUtils.lerp(from,to,T.MathUtils.smoothstep(u,0,1))
-     y=T.MathUtils.lerp(a,b,T.MathUtils.smoothstep(u,b>a?0:.4,b>a?.6:1))
-     y+=Math.sin(pi*u)*amount*(id===2?.105:.15)
-    }else y=steps.height(forward,side)
-    return {forward:forward/scale,y:(y-root.position.y)/scale}
+ let sitting=false,sitBlend=0
+ let emoteName=null,emoteElapsed=0
+ const EMOTE_DUR=1.8
+ const doEmote=name=>{
+  if(name==='wave'||name==='cheer'){emoteName=name;emoteElapsed=0}
+  else{emoteName=null;emoteElapsed=0}
+ }
+ return {
+  root,
+  eye:(id,out)=>models[id].view.getWorldPosition(out),
+  getStyle:()=>currentStyle,
+  setStyle(styleIndex){
+   const next=normStyle(styleIndex)
+   currentStyle=next
+   try{localStorage.setItem(STYLE_KEY,String(next))}catch{}
+   for(let id=0;id<2;id++){
+    models[id].group.visible=false
+    models[id]=buildStudentModel(id,next)
+    applyBikePaint(models[id])
    }
-   step.lean=T.MathUtils.clamp(steps.rise*.55,-.06,.16)*amount
-  }
-  models[id].pose(t,flight?stroke:phase,amount,ride,flight,remaining,run,first,lean,steer,step,jump)
- }}
+   return currentStyle
+  },
+  setCosmetics(map){
+   const next=map&&typeof map==='object'?map:{}
+   equipped={
+    head:next.head||null,
+    pet:next.pet||null,
+    bike:next.bike||null,
+    trail:next.trail||null,
+    emote:next.emote||null,
+   }
+   for(const sc of styleCache)for(const entry of sc.values())applyBikePaint(entry)
+   if(equipped.head!=='crown')crownMesh.visible=false
+   if(equipped.pet!=='beePet')beePet.group.visible=false
+   if(equipped.trail!=='rainbowTrail')trailPool.clear()
+  },
+  emote:doEmote,
+  triggerEmote:doEmote,
+  triggerFirework(){
+   fireworkPool.trigger(root.position)
+   doEmote('cheer')
+  },
+  setSitting(flag){sitting=!!flag},
+  isSitting:()=>sitting,
+  pose(dt,t,id,distance,ride,flight,remaining,sprint=false,first=false,tilt=0,steer=0,steps,jump=null){
+   if(flight)stroke+=dt*(4.35+1.45*flight.speed+1.8*Math.abs(flight.rise))
+   else stroke=0
+   if(ride||flight){emoteName=null;emoteElapsed=0}
+   let emoteState=null
+   if(emoteName){
+    emoteElapsed+=dt
+    if(emoteElapsed>=EMOTE_DUR){emoteName=null;emoteElapsed=0}
+    else{
+     const p=emoteElapsed/EMOTE_DUR
+     const env=T.MathUtils.smoothstep(p,0,.14)*(1-T.MathUtils.smoothstep(p,.82,1))
+     emoteState={name:emoteName,t:emoteElapsed,p,env}
+    }
+   }
+   sitBlend=ride||flight?0:T.MathUtils.damp(sitBlend,sitting?1:0,12,dt)
+   const airJump=!!(jump&&jump.y>.001&&!ride)
+   const activeSit=sitBlend>.5
+   run=T.MathUtils.damp(run,sprint&&!remaining&&!flight&&!ride&&!activeSit?1:0,10,dt)
+   const stride=id===2?.39:.52
+   const rate=steps?pi/stride:id===2?(3.9-.65*run):pi/(.72+.58*run)
+   if(!remaining&&!flight&&!airJump&&!activeSit)phase+=ride?distance/.884:Math.min(dt*(14+4*run),distance*rate)
+   amount=T.MathUtils.damp(amount,distance>.001&&!remaining&&!flight&&!airJump&&!activeSit?1:0,14,dt)
+   if(airJump){
+    const sc=Math.max(.55,1-jump.y*.38)
+    shadow.scale.set(1.32*sc,1.1*sc,1)
+    shadow.position.y=-jump.y
+   }else{
+    shadow.scale.set(ride?.92:1.32,ride?2.48:1.1,1)
+    shadow.position.y=0
+   }
+   shadow.visible=!flight
+   models.forEach(({group},i)=>group.visible=i===id)
+   const lean=first?T.MathUtils.smoothstep(tilt,.92,1.5):0
+   let step
+   if(steps&&!airJump&&!activeSit){
+    const scale=models[id].group.scale.x
+    step=s=>{
+     const cycle=((phase+pi/2)/pi+(s<0?1:0))%2
+     const u=cycle%1,span=stride*amount,side=s*(id===2?.152:.1)
+     let forward=(.5-u)*span,y
+     if(cycle<1){
+      const from=forward-span,to=forward+span
+      const a=steps.height(from,side),b=steps.height(to,side)
+      forward=T.MathUtils.lerp(from,to,T.MathUtils.smoothstep(u,0,1))
+      y=T.MathUtils.lerp(a,b,T.MathUtils.smoothstep(u,b>a?0:.4,b>a?.6:1))
+      y+=Math.sin(pi*u)*amount*(id===2?.105:.15)
+     }else y=steps.height(forward,side)
+     return {forward:forward/scale,y:(y-root.position.y)/scale}
+    }
+    step.lean=T.MathUtils.clamp(steps.rise*.55,-.06,.16)*amount
+   }
+   const extra=(sitBlend>.001||emoteState)?{sit:sitBlend,emote:emoteState}:null
+   models[id].pose(t,flight?stroke:phase,amount,ride,flight,remaining,run,first,lean,steer,step,jump,extra)
+   const crownAnchor=models[id].pose.crownAnchor
+   if(equipped.head==='crown'&&crownAnchor&&!first){
+    if(crownMesh.parent!==crownAnchor)crownAnchor.add(crownMesh)
+    crownMesh.visible=true
+   }else crownMesh.visible=false
+   if(equipped.pet==='beePet'&&!first){
+    beePet.group.visible=true
+    const baseY=id===2?(activeSit?.92:1.18):(ride?1.56:(activeSit?1.14:1.48))
+    const jumpOff=airJump?(jump.y||0)*.25:0
+    beePet.group.position.set(
+     .44+.075*Math.sin(t*1.9),
+     baseY+jumpOff+.085*Math.sin(t*3.1),
+     -.06+.09*Math.cos(t*1.9)
+    )
+    beePet.group.rotation.y=.22*Math.sin(t*1.6)
+    beePet.group.rotation.z=.09*Math.cos(t*2.4)
+    const flap=Math.sin(t*38)*.52
+    for(const {piv,s} of beePet.wings)piv.rotation.z=s*(.18+flap)
+   }else beePet.group.visible=false
+   const fast=!remaining&&!activeSit&&(ride?distance>.015:((sprint&&distance>.01)||(flight&&flight.speed>.2)))
+   trailPool.update(dt,equipped.trail==='rainbowTrail',fast,root.position,t)
+   fireworkPool.update(dt)
+  },
+ }
 }

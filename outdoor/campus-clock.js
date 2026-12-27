@@ -4,6 +4,13 @@ import end from './下课铃声.mp3'
 const morning=430,firstClass=480,finish=1320
 const periods=[morning,960,1140],names=['晴昼','落日','夜色']
 const periodAt=m=>m<periods[1]?0:m<periods[2]?1:2
+function phaseAt(m){
+ if(m<firstClass)return 'morning'
+ if(m>=720&&m<=839)return 'lunch'
+ if(m>=1060&&m<=1139)return 'afterschool'
+ if(m>=1140)return 'evening'
+ return (m-firstClass)%50<40?'class':'break'
+}
 const format=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':')
 function bellAt(m){
  if(m<firstClass||m>finish)return
@@ -12,7 +19,7 @@ function bellAt(m){
  if(phase===40)return 'end'
 }
 
-export function campusClock(setLight,toast){
+export function campusClock(setLight,toast,onTick){
  const $=id=>document.getElementById(id)
  const time=$('campusTime'),bells=$('bells'),menu=$('scheduleMenu'),toggle=$('scheduleToggle')
  const rates=[...menu.querySelectorAll('[data-rate]')],samples=[...menu.querySelectorAll('[data-sound]')]
@@ -121,6 +128,7 @@ export function campusClock(setLight,toast){
    $('later').disabled=minute===finish
    $('dayPeriod').textContent=format(minute)+' · '+names[period]
    time.querySelector('span').textContent=format(minute)
+   onTick?.({minute,phase:phaseAt(minute),period,text:format(minute)})
    if(minute===finish){
     base=finish
     running=false
@@ -222,4 +230,9 @@ export function campusClock(setLight,toast){
   if(e.key==='Escape'||e.code==='KeyH')expand(false)
  })
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()})
+ const getState=()=>{
+  const m=shown>=0?shown:Math.min(finish,Math.max(morning,Math.floor(base)))
+  return {minute:m,phase:phaseAt(m),period:periodAt(m),text:format(m),running,active}
+ }
+ return {getState,seek,setTime}
 }

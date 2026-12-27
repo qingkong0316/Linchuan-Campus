@@ -31,7 +31,7 @@
  #scheduleMenu{top:calc(100% + 5px);max-height:calc(100dvh - 148px);padding:10px}
 }
 @media(min-width:571px) and (max-width:850px){#schedule{top:calc(var(--gap) + 64px)}}
-@media(pointer:coarse) and (orientation:landscape),(max-height:500px) and (orientation:landscape){
+@media(pointer:coarse) and (orientation:landscape) and (max-width:960px),(max-height:500px) and (orientation:landscape){
  #schedule{top:calc(var(--gap) + 56px);padding:3px}
  #schedule button{height:28px;font-size:12px;padding:0 7px;gap:4px}
  #schedule button svg{width:14px;height:14px}
@@ -81,7 +81,7 @@ nav button{height:38px;border-radius:12px;padding:0 14px;font-size:13px;font-wei
 #controls.folded svg{transform:rotate(180deg)}
 #ui:not(.walking) #skills,#skills [hidden],#controls:not(.vertical) [data-key=KeyQ],#controls:not(.vertical) [data-key=KeyE],#controls.folded :is(#pad,#skills){display:none}
 .tag{position:absolute;transform:translate(-50%,-100%);padding:0 10px;height:28px;font-size:12px;font-weight:600;border-radius:9px;gap:5px;box-shadow:0 2px 8px #09231d40}.tag:before{content:'';width:6px;height:6px;border-radius:50%;background:#299174}.tag:after{content:'';position:absolute;bottom:-13px;left:50%;height:12px;border-left:1.5px solid white}.tag.sel{background:#165c4d;color:white}.sel:before{background:#ffc867}
-#tip{position:fixed;left:50%;transform:translateX(-50%);bottom:98px;background:#102f2cd9;color:white;border-radius:26px;padding:10px 17px;transition:opacity .4s;opacity:0;white-space:nowrap;font-size:13px}
+#tip{position:fixed;left:50%;transform:translateX(-50%);bottom:98px;background:#102f2cd9;color:white;border-radius:26px;padding:10px 17px;transition:opacity .4s;opacity:0;white-space:nowrap;font-size:13px;pointer-events:none}
 dialog{border:0;padding:26px;max-width:92vw;color:#183b3a;background:#fcfbf4}
 dialog::backdrop{background:#0e272969;backdrop-filter:blur(4px)}
 h2{margin:0 0 18px}
@@ -117,7 +117,14 @@ h2{margin:0 0 18px}
 #load{background:#123d38;color:#fff9e6;display:grid;align-content:center;justify-items:center;text-align:center;font:700 32px SimSun,serif;letter-spacing:6px}#load small{font:14px system-ui;letter-spacing:1.5px;color:#c5e3cb;margin-top:16px}#loadBar{width:min(220px,64vw);height:5px;margin-top:14px;background:#ffffff26;border-radius:99px;overflow:hidden}#loadBar span{display:block;height:100%;width:0%;background:#c5e3cb;border-radius:99px;transition:width .12s linear}html.cached-open #loadBar,html.cached-open #loadText{display:none}
 @media(max-width:850px){body{--gap:12px}#tip{bottom:194px}#stick{bottom:152px}#place .disabled{display:none}.walking #place{display:none}kbd{display:none}}
 
+#toolsMoreMenu{display:contents}
+#toolsMoreBtn{display:none;font-size:17px;font-weight:700;line-height:1;letter-spacing:0}
 #ui #tip{bottom:auto;top:calc(var(--gap) + 65px)}
+#ui.in-game #tip{top:124px}
+#ui.in-game #roomBar,#ui.in-game #boardPrompt,#ui.in-game #roomBarToggle{display:none!important}
+#ui.in-lock-game #stick,#ui.in-lock-game #mSprint,#ui.in-lock-game #mobileActions{display:none!important}
+#ui.in-game #controls{bottom:10px}
+#ui.in-game #hints>div:last-child{display:none}
 #ui #roomBar{bottom:calc(var(--gap) + 90px)}
 #ui.in-302 #place{display:none}
 @media(max-width:1320px){
@@ -159,14 +166,11 @@ h2{margin:0 0 18px}
  #controls{left:calc(50% - 16px)}
  #controls button{padding:0 5px;flex-direction:column;gap:1px;height:43px;border-radius:10px;min-width:34px}
  #controls #fold{min-width:27px;width:27px;left:calc(100% + 3px)}
- #ui #roomBar{bottom:116px}
- .in-302 #stick{bottom:245px}
 }
 @media(max-height:540px){
  #ui #mini,.walking #place,#ui #tip{display:none}
  #controls{bottom:8px}
  #ui #stick{bottom:88px}
- #ui #roomBar{bottom:84px}
 }
 #picker{width:min(776px,94vw);max-width:none;max-height:94dvh;padding:32px;border-radius:28px;box-shadow:0 24px 80px #041f1f55}
 #picker::backdrop{background:#0a292768;backdrop-filter:blur(7px)}
@@ -229,7 +233,7 @@ h2{margin:0 0 18px}
 }
 
 
-#boardPrompt{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);background:#124d43;color:white;border:1px solid #fff9;box-shadow:0 4px 16px #14343155;border-radius:22px;padding:0 18px}
+#boardPrompt{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:#124d43;color:white;border:1px solid #fff9;box-shadow:0 4px 16px #14343155;border-radius:22px;padding:0 18px}
 #boardPrompt kbd{background:#ffefc2;color:#153f38;font-weight:bold}
 #boardPrompt[hidden],#alumni [hidden]{display:none}
 #alumni{width:548px;max-height:92dvh;padding:30px;-webkit-user-select:text;user-select:text;background:#fffdf5;border-top:5px solid #a23c32}
@@ -295,6 +299,9 @@ h2{margin:0 0 18px}
 .hotspot span{position:absolute;left:36px;top:50%;transform:translateY(-50%);background:#102f2ce8;color:#fffef4;padding:4px 10px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
 .hotspot.primary span,.hotspot:hover span,.hotspot:focus-visible span{opacity:1;pointer-events:auto}
 .hotspot.flip span{left:auto;right:36px}
+#roomBarToggle{position:absolute;z-index:5;height:34px;padding:0 12px;border-radius:99px;background:rgba(19,100,82,.92);color:#fffef4;border:1.5px solid rgba(255,254,248,.78);font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(10,44,38,.36);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#roomBarToggle[hidden]{display:none!important}
+#ui.roombar-collapsible:not(.roombar-open) #roomBar{display:none!important}
 #roomBar{right:var(--gap);bottom:calc(var(--gap) + 64px);padding:5px;border-radius:20px;gap:3px;z-index:3;background:#fffef8f5}
 #roomBar button{height:58px;min-width:56px;padding:0 9px;display:flex;flex-direction:column;gap:4px;border-radius:14px;font-size:11px;font-weight:600;letter-spacing:.3px}
 #roomBar button svg{width:19px;height:19px}
@@ -302,11 +309,16 @@ h2{margin:0 0 18px}
 #roomBar button.active svg{color:#ffe184}
 #ui.in-302 #mini{display:none}
 @media(max-width:850px){
- #roomBar{left:var(--gap);right:var(--gap);bottom:82px;justify-content:space-between}
- #roomBar button{flex:1;min-width:0;height:50px;padding:0;font-size:10px}
+ #ui.roombar-collapsible:not(.roombar-open) #roomBar{display:none!important}
 }
-@media(max-width:420px){
- #roomBar{display:grid;grid-template-columns:repeat(4,1fr)}
+@media(max-width:850px){
+ #ui #roomBar{left:var(--edge);right:var(--edge);top:calc(var(--gap) + 132px);bottom:auto;height:38px;padding:3px 5px;gap:4px;border-radius:16px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+ #ui #roomBar::-webkit-scrollbar{display:none}
+ #ui #roomBar button{flex:0 0 auto;flex-direction:row;min-width:0;height:30px;padding:0 9px;font-size:11px;gap:4px;border-radius:11px}
+ #ui #roomBar button svg{width:14px;height:14px}
+ #ui #roomBarToggle{left:var(--edge);top:calc(var(--gap) + 132px);bottom:auto;right:auto}
+ #ui.roombar-open #roomBar{top:calc(var(--gap) + 170px);height:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:5px;overflow:visible}
+ #ui.roombar-open #roomBar button{flex-direction:column;height:46px;padding:2px;font-size:10px;gap:2px}
 }
 
 /* Desktop hints leave the canvas available for dragging. */
@@ -341,32 +353,41 @@ h2{margin:0 0 18px}
  #controls button{padding:0 5px;font-size:10px;height:32px}
  #controls #fold{width:26px;min-width:26px;height:32px}
 }
-@media(pointer:coarse) and (orientation:landscape){
- #ui{--edge:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));--gap:12px}
- #ui nav{flex-direction:row;gap:8px}
- #ui nav button{height:34px;padding:0 10px}
- #ui #tools button{width:33px;padding:0}
- #ui header small,#ui #mini,#ui #place{display:none}
- #ui header{padding:5px;gap:6px;flex-direction:row}
- #ui header b{font-size:18px}
- #ui #search{margin:0;width:auto;height:34px;padding:0 9px}
- #ui #stick{bottom:max(16px,env(safe-area-inset-bottom));left:calc(var(--edge) + 10px);width:88px;height:88px}
- #ui #stick div{width:34px;height:34px}
- #ui #controls,#ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge);bottom:max(14px,env(safe-area-inset-bottom));max-width:calc(100vw - 130px);transform:none;gap:5px}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:960px),(max-height:500px) and (orientation:landscape){
+ #ui{--edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));--gap:8px}
+ #ui header.panel{padding:3px 6px;gap:5px;flex-direction:row;align-items:center;height:36px}
+ #ui header>span,#ui header small,#ui #mini,#ui #place{display:none}
+ #ui header b{font-size:15px;letter-spacing:1px}
+ #ui #search{margin:0;width:auto;height:28px;padding:0 8px;font-size:12px}
+ #ui nav{flex-direction:row;align-items:center;gap:5px}
+ #ui nav .panel{padding:3px;gap:2px;height:36px}
+ #ui nav button{height:28px;padding:0 8px;font-size:11.5px}
+ #ui #mode svg{display:none}
+ #ui #toolsMoreBtn{display:none}
+ #ui #toolsMoreMenu{display:contents}
+ #ui #tools button{width:28px;height:28px;padding:0}
+ #ui #schedule{top:50px;padding:2px 3px}
+ #ui #schedule button{height:26px;font-size:11.5px;padding:0 6px}
+ #ui #stick{bottom:14px;left:calc(var(--edge) + 6px);width:82px;height:82px}
+ #ui #stick div{width:32px;height:32px}
+ #ui #controls,#ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge);bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 130px);transform:none;gap:5px}
  #pad,#skills{gap:5px}
- #ui #controls button{padding:0 10px;height:36px;font-size:12px;border-radius:18px;background:#0a233bb3;flex-shrink:0}
+ #ui #controls button{padding:0 10px;height:34px;font-size:12px;border-radius:18px;background:#0a233bb3;flex-shrink:0}
  #ui #controls button:is(.active,:active){background:#fffdf0;color:#143443}
- #ui #controls #fold{position:static;width:36px;min-width:36px;height:36px;padding:0}
+ #ui #controls #fold{position:static;width:34px;min-width:34px;height:34px;padding:0}
  #ui #controls.folded{right:var(--edge)}
- #ui #roomBar{bottom:auto;left:50%;right:auto;top:63px;transform:translateX(-50%);width:max-content}
- #ui #roomBar button{min-width:48px;height:42px}
- #ui #tip{display:block;top:62px;font-size:11px}
- #ui.in-302 #tip{top:120px}
+ #ui #roomBar{bottom:auto;left:auto;right:var(--edge);top:50px;transform:none;width:auto;max-width:calc(100vw - 260px);height:34px;padding:2px 4px;gap:3px;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start}
+ #ui #roomBar button{flex:0 0 auto;flex-direction:row;min-width:0;height:28px;padding:0 8px;font-size:11px;gap:4px}
+ #ui #roomBar button svg{width:14px;height:14px}
+ #ui #roomBarToggle{left:auto;right:var(--edge);top:50px;bottom:auto;height:32px;padding:0 11px;font-size:11.5px}
+ #ui.roombar-open #roomBar{top:86px;right:var(--edge);left:auto;width:216px;max-width:216px;height:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:4px;overflow:visible}
+ #ui.roombar-open #roomBar button{height:32px;padding:0 6px;font-size:11px;flex-direction:row;justify-content:flex-start}
+ #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(100vw - 360px));padding:6px 12px;font-size:11px}
+ #ui.in-game #tip{display:none!important}
 }
 @media(pointer:coarse) and (orientation:landscape) and (max-width:710px){
- #ui header>span,#ui #mode svg{display:none}
- #ui #tools button{width:28px}
- #ui #controls button{padding:0 8px;font-size:11.5px;height:34px}
+ #ui #tools button{width:25px}
+ #ui #controls button{padding:0 8px;font-size:11.5px;height:32px}
 }
 @media(max-height:470px) and (orientation:landscape){
  #alumni[open]{width:min(740px,96vw);max-height:94dvh;padding:10px 14px;overflow:auto}
@@ -445,30 +466,39 @@ body.sim-landscape #choices span:before{width:auto;height:100%}
 body.sim-landscape #choices strong{align-self:center;font-size:16px;margin:4px 0 1px}
 body.sim-landscape #choices small{align-self:center;font-size:11px}
 body.sim-landscape #picker footer{margin-top:12px}
-body.sim-landscape #ui{--edge-l:max(14px,env(safe-area-inset-top));--edge-r:max(14px,env(safe-area-inset-bottom));--edge:var(--edge-l);--gap:10px}
-body.sim-landscape #ui header{left:var(--edge-l);padding:5px 7px;gap:6px;flex-direction:row}
-body.sim-landscape #ui nav{right:var(--edge-r);flex-direction:row;align-items:center;gap:8px}
-body.sim-landscape #ui nav button{height:34px;padding:0 10px}
-body.sim-landscape #ui #tools{flex-direction:row}
-body.sim-landscape #ui #tools button{width:32px;padding:0}
+body.sim-landscape #ui{--edge-l:max(14px,env(safe-area-inset-top));--edge-r:max(14px,env(safe-area-inset-bottom));--edge:var(--edge-l);--gap:8px}
+body.sim-landscape #ui header.panel{left:var(--edge-l);padding:3px 6px;gap:5px;flex-direction:row;align-items:center;height:36px}
+body.sim-landscape #ui nav{right:var(--edge-r);flex-direction:row;align-items:center;gap:5px}
+body.sim-landscape #ui nav .panel{padding:3px;gap:2px;height:36px}
+body.sim-landscape #ui nav button{height:28px;padding:0 8px;font-size:11.5px}
+body.sim-landscape #ui #mode svg{display:none}
+body.sim-landscape #ui #tools{flex-direction:row;flex-wrap:nowrap}
+body.sim-landscape #ui #toolsMoreBtn{display:none}
+body.sim-landscape #ui #toolsMoreMenu{display:contents}
+body.sim-landscape #ui #tools button{width:28px;height:28px;padding:0}
 body.sim-landscape #ui header>span,body.sim-landscape #ui header small,body.sim-landscape #ui #mini,body.sim-landscape #ui #place{display:none}
-body.sim-landscape #ui header b{font-size:18px}
-body.sim-landscape #ui #search{margin:0;width:auto;height:34px;padding:0 9px}
-body.sim-landscape #ui #stick{bottom:16px;left:calc(var(--edge-l) + 10px);width:88px;height:88px}
-body.sim-landscape #ui #stick div{width:34px;height:34px}
-body.sim-landscape #ui #controls,body.sim-landscape #ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge-r);bottom:14px;max-width:calc(var(--sim-w,100vh) - 130px);transform:none;gap:4px}
+body.sim-landscape #ui header b{font-size:15px;letter-spacing:1px}
+body.sim-landscape #ui #search{margin:0;width:auto;height:28px;padding:0 8px;font-size:12px}
+body.sim-landscape #ui #stick{bottom:14px;left:calc(var(--edge-l) + 6px);width:82px;height:82px}
+body.sim-landscape #ui #stick div{width:32px;height:32px}
+body.sim-landscape #ui #controls,body.sim-landscape #ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge-r);bottom:12px;max-width:calc(var(--sim-w,100vh) - 130px);transform:none;gap:4px}
+body.sim-landscape #ui.walking #controls{display:none!important}
 body.sim-landscape #pad,body.sim-landscape #skills{gap:4px}
-body.sim-landscape #ui #controls button{padding:0 9px;flex-direction:row;height:34px;font-size:11.5px;border-radius:18px;background:#0a233bb3;min-width:0;flex-shrink:0}
+body.sim-landscape #ui #controls button{padding:0 9px;flex-direction:row;height:32px;font-size:11.5px;border-radius:18px;background:#0a233bb3;min-width:0;flex-shrink:0}
 body.sim-landscape #ui #controls button:is(.active,:active){background:#fffdf0;color:#143443}
-body.sim-landscape #ui #controls #fold{position:static;width:34px;min-width:34px;height:34px;padding:0}
+body.sim-landscape #ui #controls #fold{position:static;width:32px;min-width:32px;height:32px;padding:0}
 body.sim-landscape #ui #controls.folded{right:var(--edge-r)}
-body.sim-landscape #ui #roomBar{bottom:auto;left:50%;right:auto;top:56px;transform:translateX(-50%);width:max-content}
+body.sim-landscape #ui #roomBar{bottom:auto;left:auto;right:var(--edge-r);top:50px;transform:none;width:auto;max-width:calc(var(--sim-w,100vh) - 260px);height:34px;padding:2px 4px;gap:3px;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start}
 body.sim-landscape #ui #roomBar:not([hidden]){display:flex}
-body.sim-landscape #ui #roomBar button{min-width:48px;height:40px;padding:0 7px}
-body.sim-landscape #ui #tip{display:block;top:58px;font-size:11px}
-body.sim-landscape #ui.in-302 #tip{top:112px}
-body.sim-landscape #ui #schedule{left:var(--edge-l);top:calc(var(--gap) + 52px);padding:3px}
-body.sim-landscape #ui #schedule button{height:28px;font-size:12px;padding:0 7px;gap:4px}
+body.sim-landscape #ui #roomBar button{flex:0 0 auto;flex-direction:row;min-width:0;height:28px;padding:0 8px;font-size:11px;gap:4px}
+body.sim-landscape #ui #roomBar button svg{width:14px;height:14px}
+body.sim-landscape #ui #roomBarToggle{left:auto;right:var(--edge-r);top:50px;bottom:auto;height:32px;padding:0 11px;font-size:11.5px}
+body.sim-landscape #ui.roombar-open #roomBar{top:86px;right:var(--edge-r);left:auto;width:216px;max-width:216px;height:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:4px;overflow:visible}
+body.sim-landscape #ui.roombar-open #roomBar button{height:32px;padding:0 6px;font-size:11px;flex-direction:row;justify-content:flex-start}
+body.sim-landscape #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(var(--sim-w,100vh) - 360px));padding:6px 12px;font-size:11px}
+body.sim-landscape #ui.in-game #tip{display:none!important}
+body.sim-landscape #ui #schedule{left:var(--edge-l);top:50px;padding:2px 3px}
+body.sim-landscape #ui #schedule button{height:26px;font-size:11.5px;padding:0 6px;gap:4px}
 body.sim-landscape #ui #schedule button svg{width:14px;height:14px}
 body.sim-landscape #ui #schedule #scheduleToggle{width:26px}
 body.sim-landscape #ui #scheduleMenu{top:calc(100% + 5px);width:min(356px,calc(var(--sim-w,100vh) - var(--edge-l) - var(--edge-r)));max-height:calc(var(--sim-h,100vw) - 104px);padding:9px 10px}
@@ -503,7 +533,7 @@ body.sim-landscape.pseudo-full #ui #roomBar{top:12px}
 [data-uniform=autumn]{--sleeve:#202126;--cloth:#ffda13}
 [data-uniform=winter]{--sleeve:#468e31;--cloth:#acf020}
 @media(pointer:coarse) and (orientation:landscape){#seasonMenu{max-height:calc(100dvh - 124px)}}
-body.sim-landscape #schedule{top:60px}
+body.sim-landscape #schedule{top:50px}
 body.sim-landscape :is(#seasonMenu,#scheduleMenu){max-height:calc(var(--sim-h,100vw) - 120px)}
 @media(max-height:480px){
  #seasonMenu{padding:9px 12px}
@@ -511,3 +541,182 @@ body.sim-landscape :is(#seasonMenu,#scheduleMenu){max-height:calc(var(--sim-h,10
  #seasonMenu .scheduleTitle{margin-bottom:3px}
  #snowIntensity{height:19px;margin-bottom:2px}
 }
+
+#tools #hubBtn{width:auto;padding:0 11px;gap:5px;border-radius:12px;background:linear-gradient(135deg,#136452,#1c856d);color:#fffef4;border:1px solid rgba(255,232,162,.45);font-weight:700;box-shadow:0 2px 8px rgba(13,66,54,.24)}
+#tools #hubBtn:hover{background:linear-gradient(135deg,#167460,#21987d)}
+#tools #hubBtn svg{color:#ffe494}
+#roleActions{position:absolute;left:var(--edge);bottom:86px;z-index:4;display:flex;align-items:center;gap:6px;pointer-events:auto;flex-wrap:wrap;max-width:340px}
+#roleActions[hidden],#roleActions button[hidden],#ui:not(.walking) #roleActions,#ui.in-game #roleActions{display:none!important}
+#roleActions button{height:36px;padding:0 12px;border-radius:99px;background:rgba(13,44,39,.78);backdrop-filter:blur(10px) saturate(1.2);-webkit-backdrop-filter:blur(10px) saturate(1.2);border:1px solid rgba(255,255,255,.28);color:#f5fbf8;font-size:12.5px;font-weight:700;box-shadow:0 6px 18px rgba(4,18,15,.32);transition:transform .12s,background .15s,border-color .15s}
+#roleActions button:hover{background:rgba(20,76,65,.92);border-color:rgba(255,232,162,.56);transform:translateY(-1px)}
+#roleActions button.active{background:linear-gradient(135deg,#f4c542,#e0a526);color:#1a2e28;border-color:#fff2bd}
+#roleActions #raFirework{background:rgba(166,62,24,.84);border-color:rgba(255,214,132,.52);color:#fff6dc}
+#roleActions #raFirework:hover{background:rgba(196,74,28,.94)}
+#ui.in-302 #place,#ui.in-315 #place{display:none}
+#ui.in-302 #mini,#ui.in-315 #mini{display:none}
+@media(max-width:1080px){
+ #roleActions{bottom:170px}
+}
+@media(pointer:coarse),(max-width:850px),(max-height:500px){
+ #roleActions{display:none!important}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:960px),(max-height:500px) and (orientation:landscape){
+ #ui #tools #hubBtn{width:auto;height:28px;padding:0 8px;font-size:11px;gap:3px;border-radius:9px}
+ #ui #tools #hubBtn svg{width:13px;height:13px}
+}
+body.sim-landscape #roleActions{display:none!important}
+body.sim-landscape #ui #tools #hubBtn{width:auto;height:28px;padding:0 8px;font-size:11px;gap:3px;border-radius:9px}
+body.sim-landscape #ui #tools #hubBtn svg{width:13px;height:13px}
+/* 画质/声景/护照工具按钮与角标 */
+#tools button{position:relative}
+#passportBadge,#qualityBadge{position:absolute;right:1px;bottom:1px;font:700 9px/1.1 system-ui,"Microsoft YaHei",sans-serif;font-style:normal;padding:1px 3px;border-radius:6px;background:var(--jade);color:#fffef4;pointer-events:none;font-variant-numeric:tabular-nums}
+#tools button.active #passportBadge,#tools button.active #qualityBadge{background:#fffef4;color:var(--jade)}
+#sfxBtn[aria-pressed=false]{opacity:.68}
+@media(min-width:851px){
+ #ui #roomBar[data-interact-zone]{right:calc(var(--edge) + 176px);bottom:90px}
+}
+
+/* 角色造型选择 */
+#styleRow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;padding:6px 12px;border-radius:14px;background:#eef4ef;font-size:13px}
+#styleRow[hidden]{display:none}
+#styleRow>span{font-weight:700;color:#3d5c54;margin-right:2px}
+#styleRow label{position:relative;cursor:pointer;display:flex;align-items:center}
+#styleRow input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+#styleRow em{font-style:normal;padding:4px 13px;border-radius:99px;background:#fff;border:1px solid #cadad1;color:#234b43;font-weight:600;transition:background .15s,color .15s}
+#styleRow input:checked+em{background:var(--jade);border-color:var(--jade);color:#fff}
+#styleRow input:focus-visible+em{outline:2px solid #e59541}
+@media(max-width:660px),(max-height:540px){#styleRow{margin-top:10px;padding:4px 8px;gap:5px;font-size:12px}#styleRow em{padding:3px 10px}}
+body.sim-landscape #styleRow{margin-top:8px;padding:4px 8px;font-size:11.5px}
+
+/* 毕业留言墙客户端筛选栏 */
+#letterFilters{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#letterFilters[hidden]{display:none}
+#filterYear,#filterQuery{height:34px;background:#fff;border:1px solid #c6d4c9;border-radius:8px;padding:0 10px;color:#163d36;font:13px "Microsoft YaHei",sans-serif;-webkit-user-select:text;user-select:text}
+#filterYear{flex-shrink:0;cursor:pointer}
+#filterQuery{flex:1;min-width:130px}
+#letterCount{font-size:12px;color:#4f6864;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-height:470px) and (orientation:landscape),screen and (max-width:460px){
+ #letterFilters{gap:5px;margin-bottom:6px}
+ #filterYear,#filterQuery{height:28px;font-size:12px;padding:0 7px}
+}
+body.sim-landscape #letterFilters{gap:5px;margin-bottom:6px}
+body.sim-landscape #filterYear,body.sim-landscape #filterQuery{height:28px;font-size:11.5px;padding:0 7px}
+
+/* 三教302黑板寄语弹窗 */
+#chalkDialog{width:min(460px,92vw);padding:24px 26px;background:#fcfbf4;border-top:5px solid #136452;-webkit-user-select:text;user-select:text}
+#chalkDialog h2{font:700 22px/1.3 "STKaiti","KaiTi",SimSun,serif;margin:0 0 14px;color:#143e37}
+#chalkForm{display:flex;flex-direction:column;gap:12px}
+#chalkForm label{font-size:13px;font-weight:600;color:#274e46}
+#chalkInput{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid #2b6a58;background:#1b4539;color:#f8f6ec;font:14px/1.65 "Microsoft YaHei",sans-serif;resize:vertical;-webkit-user-select:text;user-select:text}
+#chalkInput::placeholder{color:#a8c8bc}
+.chalkDaysRow{display:flex;align-items:center;gap:8px}
+#chalkDays{width:88px;padding:6px 10px;border-radius:8px;border:1px solid #c6d4c9;background:#fff;color:#163d36;font:700 14px system-ui;text-align:center;-webkit-user-select:text;user-select:text}
+#chalkDialog footer{display:flex;align-items:center;gap:8px;margin-top:4px}
+#chalkReset{background:#e7eee6}
+#chalkCancel{margin-left:auto;background:#edf2ee}
+body.sim-landscape #chalkDialog[open]{width:min(460px,calc(var(--sim-w,100vh) - 24px));padding:14px 18px}
+body.sim-landscape #chalkInput{height:64px;padding:6px 9px}
+
+/* 中心准星点 & 摇杆奔跑光环 */
+#centerDot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,254,248,.82);box-shadow:0 0 0 1.5px rgba(14,44,40,.56),0 0 6px rgba(0,0,0,.35);pointer-events:none;z-index:4}
+#centerDot[hidden]{display:none}
+#stick{transition:border-color .15s,box-shadow .15s}
+#stick.sprinting{border-color:#5ef0c5;box-shadow:0 0 0 4px rgba(38,214,166,.34),0 0 18px rgba(38,214,166,.48)}
+
+/* 类原神移动端动作键区（默认桌面隐藏，移动端/触屏步行态启用） */
+#mSprint,#mobileActions{display:none}
+#mobileActions [hidden]{display:none!important}
+@media(pointer:coarse) and (max-width:960px),(pointer:coarse) and (max-height:500px),(max-width:850px){
+ #ui.walking #stick{display:grid;bottom:64px;left:14px;width:92px;height:92px;background:rgba(16,42,39,.34);border:2px solid rgba(255,255,255,.52);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+ #ui.walking #stick div{width:36px;height:36px;background:rgba(255,254,248,.92);box-shadow:0 2px 10px rgba(0,0,0,.32)}
+ #ui.walking #mSprint{display:grid;place-items:center;position:fixed;left:114px;bottom:64px;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.55);color:#f3faf7;font:700 12px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 14px rgba(6,24,21,.36);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none;z-index:6}
+ #ui.walking #mSprint.active,#ui.walking #mSprint[aria-pressed=true]{background:linear-gradient(135deg,#1ca17e,#126c56);border-color:#8df6d6;color:#fff;box-shadow:0 0 0 3px rgba(66,232,184,.34),0 4px 16px rgba(10,64,51,.5)}
+ #ui.walking #mobileActions{display:block;position:fixed;right:14px;bottom:64px;width:176px;height:172px;pointer-events:none;z-index:6}
+ #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 12px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 14px rgba(5,22,20,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+ #ui.walking #mobileActions button:active,#ui.walking #mobileActions button.active{background:linear-gradient(135deg,#20a985,#146d57);border-color:#9af7db;color:#fff;transform:scale(.95)}
+ #ui.walking #mJump{right:0;bottom:0;width:58px;height:58px;font-size:15px;background:rgba(19,100,82,.82);border-color:rgba(255,254,248,.78)}
+ #ui.walking #mView{right:68px;bottom:6px;width:44px;height:44px;font-size:11.5px}
+ #ui.walking #mRide,#ui.walking #mSoar{right:120px;bottom:10px;width:44px;height:44px;font-size:11.5px}
+ #ui.walking #mLaugh{right:114px;bottom:62px;width:42px;height:42px;font-size:11px}
+ #ui.walking #mFlyUp{right:8px;bottom:68px;width:40px;height:40px;font-size:16px}
+ #ui.walking #mFlyDown{right:62px;bottom:62px;width:40px;height:40px;font-size:16px}
+ #ui.walking #mInteract{right:0;bottom:118px;width:auto!important;min-width:88px;max-width:min(220px,60vw);height:36px;padding:0 14px;white-space:nowrap;border-radius:99px;background:linear-gradient(135deg,#188f71,#0f634e);border:1.5px solid #9df7dc;color:#fffef8;font-size:12px;box-shadow:0 6px 18px rgba(8,52,42,.52);overflow:hidden;text-overflow:ellipsis}
+ #ui.walking #mini{width:80px;top:calc(var(--gap) + 52px);right:var(--edge);bottom:auto;border-width:3px}
+ #ui.walking #boardPrompt{display:none!important}
+}
+@media(pointer:coarse) and (max-width:960px){
+ #ui.walking #controls{display:none!important}
+ #ui.walking #stick,#ui.walking #mSprint,#ui.walking #mobileActions{bottom:max(18px,env(safe-area-inset-bottom))}
+}
+@media(max-width:460px){
+ #ui{--edge:10px;--gap:12px}
+ #ui header.panel{padding:3px 4px;gap:3px;flex-direction:row;align-items:center;height:38px}
+ #ui header>span,#ui header small{display:none}
+ #ui header b{font-size:11.5px;letter-spacing:0;white-space:nowrap}
+ #ui #search{margin:0;width:auto;height:28px;padding:0 5px;font-size:10px;gap:2px}
+ #ui #search svg{display:none}
+ #ui nav{flex-direction:row;align-items:center;gap:3px;top:var(--gap);right:var(--edge)}
+ #ui nav .panel{padding:3px;gap:1px;height:38px}
+ #ui nav button{height:30px;font-size:10.5px;padding:0 4px;gap:2px}
+ #ui #mode svg{display:none}
+ #ui #tools{position:relative;flex-wrap:nowrap;max-width:none;padding:3px;gap:1px}
+ #ui #tools button{width:23px;height:30px;padding:0}
+ #ui #tools #hubBtn{width:23px;height:30px;padding:0;font-size:0;gap:0;border-radius:8px}
+ #ui #tools svg{width:14px;height:14px}
+ #ui #toolsMoreBtn{display:flex}
+ #ui #toolsMoreMenu{display:none}
+ #ui #tools.more-open #toolsMoreMenu{display:flex;flex-wrap:wrap;position:absolute;top:calc(100% + 6px);right:0;width:168px;padding:6px;gap:4px;background:#fffef8fa;border:1px solid #ffffffad;border-radius:14px;box-shadow:0 8px 24px rgba(16,42,36,.24);z-index:20}
+ #ui #tools.more-open #toolsMoreMenu button{width:34px;height:34px}
+ #ui #schedule{top:calc(var(--gap) + 46px);padding:3px}
+ #ui.walking #mini{width:70px;top:calc(var(--gap) + 46px)}
+ #ui #tip,#ui.in-game #tip{top:calc(var(--gap) + 86px);left:var(--edge);right:auto;transform:none;max-width:calc(100vw - 98px);padding:6px 11px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+ #ui.has-shard #tip{display:none!important}
+}
+@media(max-width:420px){
+ #ui.walking #stick{left:10px;width:82px;height:82px}
+ #ui.walking #mSprint{left:98px;width:40px;height:40px;font-size:11px}
+ #ui.walking #mobileActions{right:10px;width:162px;height:158px}
+ #ui.walking #mJump{width:56px;height:56px;font-size:15px}
+ #ui.walking #mView{right:64px;width:42px;height:42px;font-size:11px}
+ #ui.walking #mRide,#ui.walking #mSoar{right:112px;width:40px;height:40px;font-size:11px}
+ #ui.walking #mLaugh{right:108px;bottom:58px;width:38px;height:38px;font-size:10.5px}
+ #ui.walking #mFlyUp{right:8px;bottom:64px;width:38px;height:38px}
+ #ui.walking #mFlyDown{right:60px;bottom:58px;width:38px;height:38px}
+ #ui.walking #mInteract{bottom:110px;height:34px;padding:0 12px;font-size:11.5px}
+}
+@media(max-width:360px){
+ #ui header b{font-size:12px}
+ #ui #search{padding:0 4px;font-size:10px}
+ #ui #search svg{display:none}
+ #ui nav button{padding:0 4px;font-size:10.5px}
+ #ui #tools button{width:22px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:960px),(max-height:500px) and (orientation:landscape){
+ #ui.walking #stick{bottom:14px;left:calc(var(--edge) + 6px);width:82px;height:82px}
+ #ui.walking #mSprint{bottom:14px;left:calc(var(--edge) + 96px);width:42px;height:42px;font-size:11px}
+ #ui.walking #mobileActions{right:calc(var(--edge) + 4px);bottom:14px;width:162px;height:146px}
+ #ui.walking #mJump{width:52px;height:52px;font-size:14px}
+ #ui.walking #mView{right:60px;bottom:4px;width:40px;height:40px;font-size:11px}
+ #ui.walking #mRide,#ui.walking #mSoar{right:108px;bottom:8px;width:40px;height:40px;font-size:11px}
+ #ui.walking #mLaugh{right:104px;bottom:54px;width:38px;height:38px;font-size:10.5px}
+ #ui.walking #mFlyUp{right:6px;bottom:60px;width:36px;height:36px}
+ #ui.walking #mFlyDown{right:54px;bottom:54px;width:36px;height:36px}
+ #ui.walking #mInteract{bottom:104px;height:32px;padding:0 11px;font-size:11px}
+}
+body.sim-landscape #ui #toolsMoreBtn{display:none}
+body.sim-landscape #ui #toolsMoreMenu{display:contents}
+body.sim-landscape #ui #schedule{top:50px}
+body.sim-landscape #ui #tip{top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(var(--sim-w,100vh) - 360px))}
+body.sim-landscape #ui.walking #stick{display:grid;bottom:14px;left:calc(var(--edge-l,14px) + 6px);width:82px;height:82px}
+body.sim-landscape #ui.walking #mSprint{display:grid;place-items:center;position:fixed;bottom:14px;left:calc(var(--edge-l,14px) + 96px);width:42px;height:42px;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.55);color:#f3faf7;font:700 11px/1 "Microsoft YaHei",sans-serif;z-index:6}
+body.sim-landscape #ui.walking #mSprint.active,body.sim-landscape #ui.walking #mSprint[aria-pressed=true]{background:linear-gradient(135deg,#1ca17e,#126c56);border-color:#8df6d6;color:#fff}
+body.sim-landscape #ui.walking #mobileActions{display:block;position:fixed;right:calc(var(--edge-r,14px) + 4px);bottom:14px;width:162px;height:146px;pointer-events:none;z-index:6}
+body.sim-landscape #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 11.5px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 12px rgba(5,22,20,.38)}
+body.sim-landscape #ui.walking #mJump{right:0;bottom:0;width:52px;height:52px;font-size:14px;background:rgba(19,100,82,.82)}
+body.sim-landscape #ui.walking #mView{right:60px;bottom:4px;width:40px;height:40px;font-size:11px}
+body.sim-landscape #ui.walking #mRide,#ui.walking #mSoar{right:108px;bottom:8px;width:40px;height:40px;font-size:11px}
+body.sim-landscape #ui.walking #mLaugh{right:104px;bottom:54px;width:38px;height:38px;font-size:10.5px}
+body.sim-landscape #ui.walking #mFlyUp{right:6px;bottom:60px;width:36px;height:36px;font-size:15px}
+body.sim-landscape #ui.walking #mFlyDown{right:54px;bottom:54px;width:36px;height:36px;font-size:15px}
+body.sim-landscape #ui.walking #mInteract{right:0;bottom:104px;width:auto;min-width:90px;max-width:200px;height:32px;padding:0 11px;border-radius:99px;background:linear-gradient(135deg,#188f71,#0f634e);border-color:#9df7dc;font-size:11px}
+body.sim-landscape #ui.walking #boardPrompt{display:none!important}

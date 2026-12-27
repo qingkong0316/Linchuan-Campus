@@ -1,5 +1,5 @@
 const MODEL_CACHE='linchuan-campus-v1'
-const PAGE_CACHE='linchuan-page-v1'
+const PAGE_CACHE='linchuan-page-v2'
 self.addEventListener('install',()=>self.skipWaiting())
 self.addEventListener('activate',e=>{
  e.waitUntil((async()=>{
@@ -35,12 +35,18 @@ self.addEventListener('fetch',e=>{
   const key=new URL('./',self.location).href
   e.respondWith((async()=>{
    const cache=await caches.open(PAGE_CACHE)
-   const hit=await cache.match(key)
-   const net=fetch(req).then(res=>{
-    if(res.ok)cache.put(key,res.clone()).catch(()=>{})
-    return res
-   }).catch(()=>hit)
-   return hit||net
+   try{
+    const res=await fetch(req)
+    if(res.ok){
+     cache.put(key,res.clone()).catch(()=>{})
+     return res
+    }
+    return (await cache.match(key))||res
+   }catch(err){
+    const hit=await cache.match(key)
+    if(hit)return hit
+    throw err
+   }
   })())
  }
 })

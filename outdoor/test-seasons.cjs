@@ -91,10 +91,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.waitForFunction(n=>snowFrames>n,frames)
  await uniform('summer');await season('autumn');await outfit('summer')
  await uniform('auto');await outfit('autumn')
- await p.click('#walk');await p.click('#depart');await p.waitForTimeout(900);await p.keyboard.press('c')
+ await p.click('#walk');await p.click('#depart');await p.waitForTimeout(900);await p.click('#front')
  for(const id of ['autumn','spring','summer','winter']){
   await season(id);await outfit(id==='spring'?'summer':id);await p.click('#seasons')
-  if(id==='summer')await p.keyboard.press('2')
+  if(id==='summer'){await p.click('#walk');await p.click('#choices input[value=girl]');await p.click('#depart')}
   await shot('look-'+id)
  }
  await p.setViewportSize({width:375,height:812});await season('spring');await shot('season-mobile')

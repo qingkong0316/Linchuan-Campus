@@ -48,22 +48,68 @@ function makeRedWallTex(){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
-function makeScreenTex(){
- const c=document.createElement('canvas');c.width=1024;c.height=460
- const x=c.getContext('2d')
+const SCREEN_THEMES=[
+ {id:'opening',name:'开学典礼',bg:['#8a141c','#b81f28','#690d14'],accent:'#f7d87a',top:'江西省临川第一中学 · 新学年',title:'开 学 典 礼',sub:'崇德求实 · 砥砺奋进 · 逐梦启航'},
+ {id:'gaokao',name:'高三百日誓师',bg:['#7b1111','#c42b1c','#520b0b'],accent:'#ffe28a',top:'临川一中 · 高三年级',title:'百 日 誓 师 大 会',sub:'十年磨剑 · 今朝试锋 · 决胜高考'},
+ {id:'club',name:'社团文化节',bg:['#0f4c4c','#18796b','#0b3136'],accent:'#ffd57e',top:'临川一中红色快乐驿站 · 团委',title:'社 团 文 化 节',sub:'青春绽放 · 声动临川 · 逐光而行'},
+ {id:'lecture',name:'学术报告厅',bg:['#12274a','#1c3f73','#0e1f3b'],accent:'#f6d982',top:'江西省临川第一中学 · 若士楼',title:'阶 梯 教 室 · 报 告 厅',sub:'崇德求实 · 博学创新'},
+]
+
+function drawScreen(canvas,idx){
+ const th=SCREEN_THEMES[idx%SCREEN_THEMES.length]
+ const x=canvas.getContext('2d')
  const g=x.createLinearGradient(0,0,1024,460)
- g.addColorStop(0,'#12274a');g.addColorStop(.5,'#1c3f73');g.addColorStop(1,'#0e1f3b')
+ g.addColorStop(0,th.bg[0]);g.addColorStop(.5,th.bg[1]);g.addColorStop(1,th.bg[2])
  x.fillStyle=g;x.fillRect(0,0,1024,460)
- x.strokeStyle='rgba(232,196,112,0.65)';x.lineWidth=6;x.strokeRect(22,22,980,416)
+ x.strokeStyle=th.accent;x.globalAlpha=.72;x.lineWidth=6;x.strokeRect(22,22,980,416)
+ x.lineWidth=2;x.strokeRect(36,36,952,388);x.globalAlpha=1
  x.textAlign='center';x.textBaseline='middle'
- x.fillStyle='#f6d982';x.font='bold 36px "Microsoft YaHei",serif'
- x.fillText('江西省临川第一中学 · 若士楼',512,132)
+ x.fillStyle=th.accent;x.font='bold 34px "Microsoft YaHei",serif'
+ x.fillText(th.top,512,130)
  x.fillStyle='#ffffff';x.font='bold 64px "Microsoft YaHei",sans-serif'
- x.fillText('阶 梯 教 室 · 报 告 厅',512,238)
- x.fillStyle='rgba(218,232,248,0.85)';x.font='28px "Microsoft YaHei",sans-serif'
- x.fillText('崇德求实 · 博学创新',512,332)
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+ x.fillText(th.title,512,238)
+ x.fillStyle='rgba(242,246,252,0.88)';x.font='28px "Microsoft YaHei",sans-serif'
+ x.fillText(th.sub,512,334)
 }
+
+function makeScreenTex(idx=3){
+ const c=document.createElement('canvas');c.width=1024;c.height=460
+ drawScreen(c,idx)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
+ return {tex,canvas:c}
+}
+
+function makeWoodTex(base='#966238',grain='#6e4321',hi='#b47d4e'){
+ const c=document.createElement('canvas');c.width=256;c.height=256
+ const x=c.getContext('2d')
+ x.fillStyle=base;x.fillRect(0,0,256,256)
+ for(let i=0;i<64;i++){
+  const px=(i*4.1)%256
+  x.fillStyle=i%3===0?hi:grain
+  x.globalAlpha=.14+(i%5)*.035
+  x.fillRect(px,0,1.5+(i%3),256)
+ }
+ x.globalAlpha=.12;x.strokeStyle=grain;x.lineWidth=1.4
+ for(let i=0;i<18;i++){
+  x.beginPath();x.moveTo(i*15,0)
+  x.bezierCurveTo(i*15+6,85,i*15-5,170,i*15+3,256);x.stroke()
+ }
+ const tex=new T.CanvasTexture(c)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace
+ return tex
+}
+
+function normGeo(g){
+ const ng=g.index?g.toNonIndexed():g.clone()
+ if(!ng.attributes.normal)ng.computeVertexNormals()
+ if(!ng.attributes.uv){
+  const n=ng.attributes.position.count
+  ng.setAttribute('uv',new T.BufferAttribute(new Float32Array(n*2),2))
+ }
+ return ng
+}
+
+function mergeSafe(list){return mergeGeometries(list.map(normGeo),false)}
 
 function boxGeo(w,h,d,tx=0,ty=0,tz=0){
  const g=new T.BoxGeometry(w,h,d);g.translate(tx,ty,tz);return g
@@ -86,44 +132,65 @@ export function buildHall(scene,rails){
  mural.position.set(172.0,5.42,241.18)
  group.add(mural)
 
- // 3. Classical white plaster bust sculpture on crimson-red velvet draped pedestal (Photo 8).
+ // 3. Sculpted classical white plaster bust (LatheGeometry) on velvet draped pedestal.
  const bustGroup=new T.Group()
  bustGroup.position.set(156.4,3.40,255.2)
- const velvetMat=new T.MeshLambertMaterial({color:0xb3141c,emissive:0x220406,emissiveIntensity:.25})
- const plasterMat=new T.MeshLambertMaterial({color:0xf4f2ec})
- const plinth=new T.Mesh(boxGeo(.82,1.02,.82,0,.51,0),velvetMat)
- const skirt=new T.Mesh(boxGeo(.96,.12,.96,0,.06,0),velvetMat)
- const bustGeo=mergeGeometries([
-  new T.CylinderGeometry(.14,.16,.12,10).translate(0,1.08,0),
-  new T.BoxGeometry(.48,.34,.24).translate(0,1.30,0),
-  new T.CylinderGeometry(.095,.11,.18,10).translate(0,1.54,0),
-  new T.SphereGeometry(.175,12,10).translate(0,1.76,0),
-  new T.BoxGeometry(.055,.09,.07).translate(0,1.74,.165),
-  new T.SphereGeometry(.145,10,8).translate(0,1.87,-.04),
+ const velvetMat=new T.MeshStandardMaterial({color:0xa8131b,roughness:.84,metalness:.04,emissive:0x220406,emissiveIntensity:.22})
+ const plasterMat=new T.MeshStandardMaterial({color:0xf4f1ea,roughness:.60,metalness:.02})
+ const pedParts=[
+  boxGeo(.98,.12,.98,0,.06,0),boxGeo(.90,.08,.90,0,.16,0),
+  boxGeo(.82,.82,.82,0,.61,0),boxGeo(.88,.08,.88,0,1.02,0),
+ ]
+ // Sculpted velvet drape folds along all 4 sides of the pedestal
+ for(let k=-2;k<=2;k++){
+  pedParts.push(new T.CylinderGeometry(.042,.058,.86,7).translate(k*.16,.56,.42))
+  pedParts.push(new T.CylinderGeometry(.042,.058,.86,7).translate(k*.16,.56,-.42))
+  pedParts.push(new T.CylinderGeometry(.042,.058,.86,7).translate(.42,.56,k*.16))
+  pedParts.push(new T.CylinderGeometry(.042,.058,.86,7).translate(-.42,.56,k*.16))
+ }
+ const pedestal=new T.Mesh(mergeSafe(pedParts),velvetMat)
+ const bustPts=[
+  [0,1.06],[.17,1.06],[.18,1.11],[.13,1.15],[.14,1.20],[.27,1.28],[.30,1.38],
+  [.26,1.46],[.12,1.50],[.095,1.58],[.105,1.65],[.145,1.72],[.175,1.80],
+  [.17,1.89],[.135,1.96],[.07,2.00],[0,2.01],
+ ].map(([r,y])=>new T.Vector2(r,y))
+ const latheBust=new T.LatheGeometry(bustPts,20)
+ latheBust.scale(1.06,1,.86)
+ const bustGeo=mergeSafe([
+  latheBust,
+  new T.SphereGeometry(.042,8,6).translate(0,1.79,.152), // sculpted nose bridge
+  new T.TorusGeometry(.145,.028,7,14).rotateX(Math.PI*.42).translate(0,1.91,-.02), // classical hair crown
+  new T.BoxGeometry(.46,.22,.16).translate(0,1.34,.02), // draped chest shoulders
  ])
  const bust=new T.Mesh(bustGeo,plasterMat)
- bustGroup.add(skirt,plinth,bust)
+ bustGroup.add(pedestal,bust)
  group.add(bustGroup)
 
- // 4. Tiered lecture hall projection screen + acoustic wood slat panels + lectern on stage.
- const screen=new T.Mesh(new T.PlaneGeometry(8.8,3.9),new T.MeshStandardMaterial({map:makeScreenTex(),roughness:.25,emissive:0x10203a,emissiveIntensity:.45}))
+ // 4. Projection screen (4 dynamic themes) + 3D slatted acoustic wood ribs (1 merged mesh) + wood-grain lectern.
+ const screenRes=makeScreenTex(3)
+ const screenMat=new T.MeshStandardMaterial({map:screenRes.tex,roughness:.24,emissive:0x10203a,emissiveIntensity:.45})
+ const screen=new T.Mesh(new T.PlaneGeometry(8.8,3.9),screenMat)
  screen.position.set(171.8,6.75,240.82);screen.rotation.y=Math.PI
  group.add(screen)
- const slatMat=new T.MeshLambertMaterial({color:0x8e5c34})
+ const walnutTex=makeWoodTex('#8d5a32','#5e371a','#ad7546')
+ const oakTex=makeWoodTex('#d7bc90','#b49363','#e6cfa8')
+ const slatMat=new T.MeshStandardMaterial({map:walnutTex,roughness:.58,metalness:.05})
+ const ribGeos=[]
  for(const sx of [165.4,178.2]){
-  const panel=new T.Mesh(new T.BoxGeometry(2.6,4.2,.12),slatMat)
-  panel.position.set(sx,6.55,240.82);group.add(panel)
+  ribGeos.push(boxGeo(2.6,4.2,.05,sx,6.55,240.86))
+  for(let r=0;r<14;r++)ribGeos.push(boxGeo(.095,4.12,.11,sx-1.17+r*.18,6.55,240.78))
  }
- const lectern=new T.Mesh(mergeGeometries([boxGeo(.72,1.05,1.10,0,.525,0),boxGeo(.84,.06,1.22,0,1.08,0)]),slatMat)
+ group.add(new T.Mesh(mergeSafe(ribGeos),slatMat))
+ const lectern=new T.Mesh(mergeSafe([boxGeo(.72,1.05,1.10,0,.525,0),boxGeo(.86,.07,1.24,0,1.08,0)]),slatMat)
  lectern.position.set(171.8,4.02,237.8);group.add(lectern)
 
  // 5. Instanced tiered lecture-hall desks + folding burgundy seats + steel legs (160 seats, only 3 draw calls!).
- const deskG=mergeGeometries([boxGeo(.92,.04,.46,0,.74,0),boxGeo(.92,.36,.04,0,.56,.21)])
- const seatG=mergeGeometries([boxGeo(.52,.06,.44,0,.44,-.38),boxGeo(.52,.42,.06,0,.67,-.57)])
- const legG=mergeGeometries([boxGeo(.045,.72,.045,-.42,.36,0),boxGeo(.045,.72,.045,.42,.36,0)])
- const deskMat=new T.MeshLambertMaterial({color:0xd8bd92})
- const seatMat=new T.MeshLambertMaterial({color:0x8c2329})
- const legMat=new T.MeshLambertMaterial({color:0x363b42})
+ const deskG=mergeSafe([boxGeo(.92,.04,.46,0,.74,0),boxGeo(.92,.36,.04,0,.56,.21)])
+ const seatG=mergeSafe([boxGeo(.52,.06,.44,0,.44,-.38),boxGeo(.52,.42,.06,0,.67,-.57)])
+ const legG=mergeSafe([boxGeo(.045,.72,.045,-.42,.36,0),boxGeo(.045,.72,.045,.42,.36,0)])
+ const deskMat=new T.MeshStandardMaterial({map:oakTex,roughness:.62,metalness:.03})
+ const seatMat=new T.MeshStandardMaterial({color:0x8c2329,roughness:.82,metalness:.02})
+ const legMat=new T.MeshStandardMaterial({color:0x363b42,roughness:.36,metalness:.62})
  const seats=[],colliders=[
   new T.Box3(new T.Vector3(155.9,3.4,254.7),new T.Vector3(156.9,5.4,255.7)), // bust pedestal
   new T.Box3(new T.Vector3(171.2,4.0,237.2),new T.Vector3(172.4,5.2,238.4)), // stage lectern
@@ -163,9 +230,80 @@ export function buildHall(scene,rails){
  scene.add(group,atriumLight,lectureLight)
 
  const probe=new T.Box3()
- let theme=0
+ let theme=0,screenTheme=3,dimMode=false
+ function syncHallVisuals(){
+  ledMat.color.set(dimMode?0x5c6d8a:(theme===2?0xffeed0:0xfff7e2))
+  screenMat.emissiveIntensity=dimMode?.88:.45
+ }
+ function setScreenTheme(idx){
+  screenTheme=((idx%SCREEN_THEMES.length)+SCREEN_THEMES.length)%SCREEN_THEMES.length
+  drawScreen(screenRes.canvas,screenTheme)
+  screenRes.tex.needsUpdate=true
+  const th=SCREEN_THEMES[screenTheme]
+  return {ok:true,themeIndex:screenTheme,themeName:th.name,msg:`已切换幕布：${th.name}`}
+ }
+ function cycleScreenTheme(){return setScreenTheme(screenTheme+1)}
+ function setHallLightMode(dim){
+  dimMode=!!dim;syncHallVisuals()
+  return {ok:true,dim:dimMode,msg:dimMode?'已切换：放映微暗模式':'已切换：报告厅明亮照明'}
+ }
+ function toggleHallLight(){return setHallLightMode(!dimMode)}
+ function getPodiumSpot(){
+  return {pos:{x:171.8,y:4.02,z:238.95},yaw:0,tilt:-.08,label:'若士楼讲台发言'}
+ }
+ function getNearestSeat(pos){
+  const px=pos?.x??171.8,pz=pos?.z??234.0
+  let best=seats[0],bestD=Infinity
+  for(const s of seats){
+   const d=(s[0]-px)**2+(s[2]-pz)**2
+   if(d<bestD){bestD=d;best=s}
+  }
+  return {
+   pos:{x:best[0],y:best[1]+.06,z:best[2]-.38},
+   standPos:{x:best[0],y:best[1],z:best[2]-.74},
+   yaw:Math.PI,label:'阶梯教室听讲席',
+  }
+ }
+ function inZone(pos){
+  const x=pos?.x??0,y=pos?.y??0,z=pos?.z??0
+  return x>=146&&x<=198&&z>=222&&z<=266&&y>=2.4&&y<=15.6
+ }
+ function registerInteractions(interact,{onPodium,sitApi,toast,audio}={}){
+  if(!interact)return
+  const sit=sitApi||interact.sitState
+  interact.registerZone({
+   id:'hall',title:'若士楼 · 阶梯教室互动',priority:6,
+   contains:(x,y,z)=>inZone({x,y,z}),
+   actions:[
+    {id:'hallScreen',name:'换幕布',icon:'screen',label:()=>`切换主题幕布（当前：${SCREEN_THEMES[screenTheme].name}）`,getState:()=>screenTheme!==3,onTrigger:()=>cycleScreenTheme()},
+    {id:'hallLight',name:()=>dimMode?'微暗':'明亮',icon:'light',label:()=>dimMode?'切换明亮照明':'切换放映微暗',getState:()=>!dimMode,onTrigger:()=>toggleHallLight()},
+    {id:'hallPodium',name:'上台发言',icon:'mic',label:'登上讲台发言视角',onTrigger:()=>{
+     const sp=getPodiumSpot()
+     sit?.standUp?.({silent:true})
+     onPodium?.(sp)
+     audio?.playChime?.()
+     return {ok:true,msg:'已登上若士楼讲台 · 面向全场'}
+    }},
+    {id:'hallSeat',name:'入座听讲',icon:'sit',label:'入座最近阶梯席位',getState:()=>!!sit?.isSitting?.()&&sit?.getSeat?.()?.seatId==='hall-seat',onTrigger:ctx=>{
+     if(sit?.isSitting?.()&&sit?.getSeat?.()?.seatId==='hall-seat'){sit.standUp({msg:'已离开听讲席'});return {ok:true,silent:true}}
+     const seat=getNearestSeat(ctx)
+     sit?.sitAt?.({...seat,seatId:'hall-seat',msg:'已在阶梯教室入座听讲'})
+     return {ok:true,silent:true}
+    }},
+   ],
+  })
+  interact.registerHotspot({
+   id:'hall-lectern',zone:'hall',pos:[171.8,4.02,238.4],radius:2.6,yRange:2.0,priority:5,
+   label:()=>`切换幕布（${SCREEN_THEMES[screenTheme].name}）`,
+   onTrigger:()=>cycleScreenTheme(),
+  })
+ }
  return {
-  setTheme(i){theme=i;ledMat.color.set(i===2?0xffeed0:0xfff7e2)},
+  screenThemes:SCREEN_THEMES.map(t=>t.name),
+  setScreenTheme,cycleScreenTheme,getScreenTheme:()=>SCREEN_THEMES[screenTheme],
+  setHallLightMode,toggleHallLight,isDimMode:()=>dimMode,
+  getPodiumSpot,getNearestSeat,inZone,registerInteractions,
+  setTheme(i){theme=i;syncHallVisuals()},
   hitsFurniture(x,y,z){
    if(x<146||x>196||z<222||z>260||y<3||y>15.6)return false
    if(Math.abs(z-255.96)<.44&&(x<150.44||x>193.26))return true
@@ -191,7 +329,7 @@ export function buildHall(scene,rails){
    const near=d<56
    const baseI=theme===2?3.6:theme===1?2.8:2.2
    atriumLight.intensity=near?baseI:0
-   lectureLight.intensity=near?baseI:0
+   lectureLight.intensity=near?(dimMode?baseI*.26:baseI):0
   }
  }
 }

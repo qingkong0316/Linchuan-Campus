@@ -1,6 +1,16 @@
 import {campusClock} from './campus-clock.js'
 import {alumniBoard} from './alumni.js'
 import {makePlayer} from './avatar.js'
+import {createAudio} from './audio.js'
+import {createInteractRegistry,createWorldBubbleLayer} from './interact.js'
+import {createPhotoMode,PHOTO_QUESTS} from './photo.js'
+import {createPassport} from './passport.js'
+import {buildVenues,CANTEEN_DISHES} from './venues.js'
+import {createMinigames,MEMORY_SHARDS} from './minigames.js'
+import {createCheatPanel} from './cheat-panel.js'
+import {createCollisionWorld,createJumpBuffer} from './physics.js'
+import {createProfileStore} from './profile-store.js'
+import {createActivityHub} from './activity-hub.js'
 import * as T from 'three'
 import {makeScene,unpack} from './scene.js'
 const $=id=>document.getElementById(id), canvas=$('world')
@@ -31,7 +41,16 @@ const icons={
  fan:'M12 12a2 2 0 1 0 0 .01M12 10c0-3 1.5-6 4-6s2 3 0 6m-2 2c3 0 6 1.5 6 4s-3 2-6 0m-2-2c0 3-1.5 6-4 6s-2-3 0-6m2-2c-3 0-6-1.5-6-4s3-2 6 0',
  curtain:'M3 4h18M5 4v16c3-1 4-4 4-8V4m10 0v16c-3-1-4-4-4-8V4',
  board:'M3 5h18v12H3zM12 5v12M8 21l4-4 4 4',
- screen:'M2 4h20v13H2zM8 21h8M12 17v4'}
+ screen:'M2 4h20v13H2zM8 21h8M12 17v4',
+ quality:'M12 3l2.6 5.3L20.5 9l-4.2 4.1 1 5.9L12 16.2 6.7 19l1-5.9L3.5 9l5.9-.7Z',
+ volume:'M11 5L6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
+ muted:'M11 5L6 9H2v6h4l5 4V5ZM22 9l-6 6M16 9l6 6',
+ passport:'M5 3h11a3 3 0 0 1 3 3v15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 14h14M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+ cheat:'M4 7h10m4 0h2M4 17h2m4 0h10M16 4v6M8 14v6',
+ hub:'M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 0v20M3 7l9 5 9-5',
+ beeKing:'M12 4 9.5 7h5L12 4Zm-5 9a5 5 0 0 1 10 0c0 3-2.2 6-5 6s-5-3-5-6Zm1-1h8m-7.5 3h7',
+ chalk:'M3 5h18v12H3zM7 9h10M7 13h6',
+ quiz:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-1 13h2v2h-2zm1-11a3 3 0 0 0-3 3h2a1 1 0 1 1 2 0c0 1-2 1.5-2 4h2c0-1.5 2-2 2-4a3 3 0 0 0-3-3Z'}
 document.querySelectorAll('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[b.dataset.icon]+'"/></svg>'))
 const pi=Math.PI,clamp=T.MathUtils.clamp,V=T.Vector3
 let timer
@@ -54,10 +73,15 @@ async function start(){
    if(loadFill)loadFill.style.width='100%'
   }
  }
- const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
+ const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,realism,light,draw,wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
+ const audio=createAudio(toast)
+ const profile=createProfileStore()
+ const interact=createInteractRegistry({promptEl:$('boardPrompt'),barEl:$('roomBar'),uiEl:$('ui'),toast,audio,icons})
+ const bubbles=createWorldBubbleLayer($('ui'),{poolSize:24})
+ const venues=buildVenues(scene,{audio,toast,profile})
  const grid=new Uint8Array(gridBuf)
  const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-40],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4]]
  const byId=Object.fromEntries(all.map(s=>[s[0],s]))
@@ -83,7 +107,13 @@ async function start(){
   for(const hit of roofHits)if(!top||hit.distance<top.distance)top=hit
   return top&&top.point.y>=4&&top.face.normal.y>.7?top.point.y:null
  }
+ const collision=createCollisionWorld({plan,buildings,pillars,grid,classrooms,hall,roofAt,scene})
+ const jumpBuf=createJumpBuffer()
+ if(venues?.getObstacles)collision.addObstacles(venues.getObstacles().map(o=>({...o,prefix:'venues'})))
+ if(realism?.getObstacles)collision.addObstacles(realism.getObstacles().map(o=>({...o,prefix:'realism'})))
  function surfaceAt(x,z,curY,tread=false){
+  const colY=collision.surfaceAt(x,z,curY,tread)
+  if(colY!==null)return colY
   let best=null,bestD=99
   const consider=h=>{
    if(h===null)return
@@ -123,9 +153,13 @@ async function start(){
   return land.ALL
  }
  let current='ALL',walking=false,tour=false,paused=matchMedia('(prefers-reduced-motion)').matches,labels=false,night=0
- let eyeOffset=null,pendingYaw=0,pendingTilt=0
+ let eyeOffset=null,tagsVisible=false,cheatPanel=null,hub=null
+ let cheatFly=false,noclip=false,speedMul=1,jumpMul=1,lowGravity=false,autoFps=true,fpsHud=false,sensitivity=1
+ let mobileSprint=false,stickSprint=false
  let yaw=.43,tilt=.72,dist=550,focus=new V(),clock=0,travel=0,stepGoal=null,transition,keys={},joy=[0,0]
  const player=makePlayer(scene,wardrobe),roles=['boy','girl','baby']
+ player.setCosmetics?.(profile.getState().equipped)
+ profile.onChange(st=>{player.setCosmetics?.(st.equipped);hub?.syncUI?.();syncRoleActions()})
  let steer=0
  let firstPerson=false,followDistance=Infinity
  const eyePitch=.06
@@ -318,24 +352,78 @@ async function start(){
   $('fold').setAttribute('aria-expanded',String(!closed))
   releasePad()
  }
+ function isOverlayOpen(){
+  const qz=document.getElementById('lcQuizModal')
+  return !!(cheatPanel?.isOpen()||hub?.isOpen()||photo?.isOpen()||(qz&&!qz.hidden)||document.querySelector('dialog[open]'))
+ }
+ function syncCenterDot(){
+  const dot=$('centerDot')
+  if(dot)dot.hidden=!(walking&&!$('ui').hidden&&!isOverlayOpen())
+ }
+ function syncRoleActions(){
+  const bar=$('roleActions');if(!bar)return
+  const show=walking&&!$('ui').hidden&&!isOverlayOpen()&&!isCoarse()&&!isSimLand()&&!$('ui').classList.contains('in-game')
+  bar.hidden=!show
+  if(!show)return
+  const isBaby=role===2
+  const st=profile.getState()
+  const hasFw=!!(st.equipped?.emote==='fireworkCannon'||st.owned?.includes('fireworkCannon'))
+  const setVis=(id,vis,act)=>{const el=$(id);if(el){el.hidden=!vis;if(act!==undefined)el.classList.toggle('active',!!act)}}
+  setVis('raLaugh',isBaby,laugh>0)
+  setVis('raSoar',isBaby,air)
+  if($('raSoar'))$('raSoar').textContent=landing?'🚀 降落中':air?'🛬 降落':'🚀 飞行'
+  setVis('raRide',!isBaby,ride)
+  if($('raRide'))$('raRide').textContent=ride?'🚶 下车':'🚲 骑自行车'
+  setVis('raWave',!isBaby,false)
+  setVis('raCheer',!isBaby,false)
+  setVis('raFirework',hasFw,false)
+ }
+ function syncMobileActions(){
+  const flying=cheatFly||air
+  const mv=$('mView'),mj=$('mJump'),mu=$('mFlyUp'),md=$('mFlyDown'),ms=$('mSprint')
+  const mr=$('mRide'),mso=$('mSoar'),ml=$('mLaugh')
+  if(mv){mv.textContent=firstPerson?'3人称':'1人称';mv.classList.toggle('active',firstPerson)}
+  if(mj){mj.textContent='跳';mj.classList.toggle('active',jumpVy>0||jumpY>0)}
+  if(mu)mu.hidden=!(walking&&flying)
+  if(md)md.hidden=!(walking&&flying)
+  if(!flying){held.delete('FlyUp');held.delete('FlyDown');mu?.classList.remove('active');md?.classList.remove('active')}
+  if(mr){mr.hidden=!(walking&&role!==2);mr.textContent=ride?'下车':'骑行';mr.classList.toggle('active',ride)}
+  if(mso){mso.hidden=!(walking&&role===2);mso.textContent=landing?'降落中':air?'降落':'飞行';mso.classList.toggle('active',air)}
+  if(ml){ml.hidden=!(walking&&role===2);ml.classList.toggle('active',laugh>0)}
+  if(ms){ms.classList.toggle('active',mobileSprint);ms.setAttribute('aria-pressed',String(mobileSprint))}
+ }
  function hints(){
-  const actions=Array.from($('skills').children).filter(b=>!b.hidden)
-  $('actionHint').textContent=walking?actions.map(b=>b.querySelector('kbd').textContent+' '+b.firstChild.textContent.trim()).join('   ·   '):''
-  const move=ride?'W S 前后  ·  A D 转向':'W A S D 移动'
-  const look=document.pointerLockElement===canvas?'移动鼠标环顾 · Alt 释放鼠标':'左键点击场景环顾 · Alt 释放鼠标'
-  $('moveHint').textContent=tour?'自动巡游   ·   点击场景退出':[move,look,...(!walking||air?['Q 下降 / E 上升']:[]),'Shift 加速'].join('   ·   ')
+  if(walking){
+   const activeGame=typeof minigames!=='undefined'?minigames?.getActive?.():null
+   const gameHints={
+    basketball:'空格 / 点击 投篮 · Esc 退出',
+    badminton:'空格 / 点击 挥拍 · Esc 退出',
+    race:'WASD / Shift / 骑行 穿过光门 · Esc 退出',
+    penalty:'1-5 选角 · 空格 射门 · Esc 退出',
+    parkour:'WASD / 空格 跨越栏杆冲线 · Esc 退出',
+    quiz:'点击选项作答 · Enter 下一题 · Esc 退出',
+   }
+   const spaceStr=cheatFly||air?'空格 上升 · Ctrl 下降':'空格 跳跃'
+   const lookStr=document.pointerLockElement===canvas?'鼠标直控视角':'点击画面锁视角'
+   $('actionHint').textContent=gameHints[activeGame]||`WASD · Shift 奔跑 · ${spaceStr} · V 切视角 · F 互动 · Tab 作弊菜单`
+   $('moveHint').textContent=tour?'自动巡游 · 点击场景退出':lookStr+' · Esc/Tab 释放光标'
+  }else{
+   $('actionHint').textContent=''
+   const look=document.pointerLockElement===canvas?'移动鼠标环顾 · Alt 释放鼠标':'左键点击场景环顾 · Alt 释放鼠标'
+   $('moveHint').textContent=tour?'自动巡游 · 点击场景退出':['W A S D 移动',look,'Q 下降 / E 上升','Shift 加速','Tab 作弊菜单'].join('   ·   ')
+  }
  }
  function skills(){
-  $('controls').classList.toggle('vertical',!walking||air)
+  $('controls').classList.toggle('vertical',!walking||air||cheatFly)
   $('viewMode').firstChild.textContent=firstPerson?'第三人称 ':'第一人称 '
   $('front').hidden=firstPerson
   $('ride').hidden=role===2
-  $('jump').hidden=role===2||ride
+  $('jump').hidden=ride||air||cheatFly
   $('laugh').hidden=$('soar').hidden=role!==2
   $('ride').querySelector('span').textContent=ride?'下车':'骑自行车'
   $('soar').querySelector('span').textContent=landing?'降落中':air?'降落':'飞行'
   $('front').firstChild.textContent=front?'看背面 ':'看正面 '
-  hints()
+  hints();syncMobileActions();syncCenterDot();syncRoleActions()
   for(const [id,on] of Object.entries({ride,jump:jumpVy>0||jumpY>0,soar:air,front,laugh:laugh>0}))$(id).classList.toggle('active',on)
  }
  function beginLanding(){
@@ -370,24 +458,59 @@ async function start(){
  }
  $('ride').onclick=()=>{if(role!==2&&!landing){ride=!ride;if(ride)jumpY=jumpVy=landRecoil=0;heading=yaw;steer=0;stepGoal=null;skills()}}
  $('jump').onclick=()=>{
-  if(!walking||role===2||ride||landing||air||jumpY>0||jumpVy>0)return
-  jumpVy=5.4;landRecoil=0;skills()
+  if(!walking||ride||landing||air||cheatFly)return
+  jumpBuf.pressJump()
+  if(jumpY<=.02&&jumpVy<=0){jumpVy=(collision.config?.velocity||6.7)*jumpMul;landRecoil=0;skills()}
  }
+ if($('raLaugh'))$('raLaugh').onclick=()=>$('laugh').click()
+ if($('raSoar'))$('raSoar').onclick=()=>$('soar').click()
+ if($('raRide'))$('raRide').onclick=()=>$('ride').click()
+ if($('raWave'))$('raWave').onclick=()=>{if(!walking)return;player.triggerEmote?.('wave');audio.playClick();toast('👋 挥手致意')}
+ if($('raCheer'))$('raCheer').onclick=()=>{if(!walking)return;player.triggerEmote?.('cheer');audio.playClick();toast('🎉 欢呼庆祝')}
+ if($('raFirework'))$('raFirework').onclick=()=>{if(!walking)return;player.triggerFirework?.();audio.playChime();toast('🎆 燃放校园烟花！')}
  $('viewMode').onclick=()=>{
   transition=null;front=false;firstPerson=!firstPerson;followDistance=Infinity
-  pendingYaw=pendingTilt=0
   tilt=firstPerson?eyePitch:.155
   skills()
  }
  $('front').onclick=()=>{if(!firstPerson){front=!front;skills()}}
  $('laugh').onclick=()=>{
   if(role!==2||landing)return
-  laugh=3;stepGoal=null;skills()
+  laugh=3;stepGoal=null;audio.playLaugh();skills()
  }
  $('soar').onclick=()=>{
   if(role!==2||landing)return
   if(air){beginLanding();return}
   air=true;stepGoal=null;startHeight=focus.y;verticalTime=0;skills()
+ }
+ const bindHoldBtn=(id,code)=>{
+  const btn=$(id);if(!btn)return
+  btn.oncontextmenu=e=>e.preventDefault()
+  const stopHold=()=>{held.delete(code);btn.classList.remove('active')}
+  btn.onpointerdown=e=>{e.preventDefault();if(tour)stop();try{btn.setPointerCapture(e.pointerId)}catch{};held.add(code);btn.classList.add('active')}
+  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=stopHold
+ }
+ bindHoldBtn('mFlyUp','FlyUp')
+ bindHoldBtn('mFlyDown','FlyDown')
+ if($('mSprint'))$('mSprint').onclick=()=>{
+  mobileSprint=!mobileSprint
+  $('stick')?.classList.toggle('sprinting',mobileSprint||stickSprint)
+  syncMobileActions()
+ }
+ if($('mView'))$('mView').onclick=()=>$('viewMode').click()
+ if($('mRide'))$('mRide').onclick=()=>$('ride').click()
+ if($('mSoar'))$('mSoar').onclick=()=>$('soar').click()
+ if($('mLaugh'))$('mLaugh').onclick=()=>$('laugh').click()
+ if($('mJump'))$('mJump').onclick=()=>{
+  if(!walking)return
+  if(cheatFly||air){focus.y=clamp(focus.y+1.4,0,120);return}
+  $('jump').click()
+ }
+ if($('mInteract'))$('mInteract').onclick=()=>{
+  if(!walking)return
+  if(!(air||cheatFly)&&primary315){interactActiveRoom(primary315);return}
+  if(!(air||cheatFly)&&primary302){interact302(primary302);return}
+  interact.triggerPrimary()
  }
  let forceLand=false,pseudoFull=false
  const isCoarse=()=>matchMedia('(pointer:coarse)').matches
@@ -401,8 +524,9 @@ async function start(){
  const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement
  const canNativeFs=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
  camera.rotation.order='YXZ'
- let fullRatio,frameMs=16,lastMotion=-Infinity
- const previousCamera=new T.Matrix4()
+ const RES_STEPS=[1.0,0.88,0.76,0.66]
+ let resIdx=0,resScale=1.0,baseRatio=1.0,fullRatio=1.0,emaFrameMs=16.6,emaFps=60
+ let lowFpsSec=0,highFpsSec=0,lastHudAt=0
  function resize(){
   const sim=isSimLand()
   document.body.classList.toggle('sim-landscape',sim)
@@ -410,22 +534,41 @@ async function start(){
   document.documentElement.style.setProperty('--sim-w',w+'px')
   document.documentElement.style.setProperty('--sim-h',h+'px')
   camera.aspect=w/h;camera.updateProjectionMatrix()
-  fullRatio=Math.min(devicePixelRatio,1.55,Math.sqrt(2150000/Math.max(1,w*h)))
-  renderer.setDrawingBufferSize(w,h,fullRatio)
+  const qCfg=getQualityConfig?.()||{maxDpr:1.25,maxPixels:1650000}
+  baseRatio=Math.min(devicePixelRatio,qCfg.maxDpr,Math.sqrt(qCfg.maxPixels/Math.max(1,w*h)))
+  fullRatio=baseRatio
+  renderer.setDrawingBufferSize(w,h,baseRatio*resScale)
  }
- // On a slow device reduce only the 3D buffer while moving. Keep the UI sharp
- // and avoid reallocating buffers on every frame of a drag.
- function motionResolution(dt,t){
-  frameMs+=(dt*1000-frameMs)*.09
-  camera.updateMatrix()
-  // Ignore subpixel settling of the chase camera when restoring full resolution.
-  if(camera.matrix.elements.some((v,i)=>Math.abs(v-previousCamera.elements[i])>1e-5)){
-   previousCamera.copy(camera.matrix)
-   lastMotion=t
-   if(frameMs>27&&renderer.getPixelRatio()===fullRatio){
-    renderer.setPixelRatio(Math.min(fullRatio*.82,1.05))
+ function applyResScale(nextIdx){
+  const idx=clamp(nextIdx,0,RES_STEPS.length-1)
+  if(idx===resIdx)return
+  resIdx=idx;resScale=RES_STEPS[resIdx]
+  renderer.setDrawingBufferSize(viewW(),viewH(),baseRatio*resScale)
+  const qCfg=getQualityConfig?.()
+  if(resScale<=0.76)setMirrorEnabled?.(false)
+  else if(resScale>=1.0&&qCfg?.waterRes>0)setMirrorEnabled?.(true)
+ }
+ function updateFpsGovernor(rawDt,t){
+  const ms=Math.max(4,rawDt*1000)
+  emaFrameMs+=(ms-emaFrameMs)*.12
+  emaFps=1000/Math.max(4,emaFrameMs)
+  if(autoFps&&!photo?.isOpen()){
+   if(emaFps<46){
+    lowFpsSec+=rawDt;highFpsSec=0
+    if(lowFpsSec>=1.2){lowFpsSec=0;applyResScale(resIdx+1)}
+   }else if(emaFps>=57){
+    highFpsSec+=rawDt;lowFpsSec=0
+    if(highFpsSec>=3.0){highFpsSec=0;applyResScale(resIdx-1)}
+   }else{
+    lowFpsSec=Math.max(0,lowFpsSec-rawDt*.5)
+    highFpsSec=Math.max(0,highFpsSec-rawDt*.5)
    }
-  }else if(!pointers.size&&t-lastMotion>450&&renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)
+  }else{lowFpsSec=highFpsSec=0}
+  if(fpsHud&&t-lastHudAt>=250){
+   lastHudAt=t
+   const perf=getPerfStats?.()||{calls:0,triangles:0}
+   cheatPanel?.updateHud({fps:emaFps,frameMs:emaFrameMs,calls:perf.calls,tris:perf.triangles,pos:walking?focus:camera.position,quality:getQuality?.()||'medium',resScale})
+  }
  }
  resize();window.onresize=()=>{
   stick.onpointercancel()
@@ -443,10 +586,11 @@ async function start(){
  function visit(id,foot=false,pt=null,smooth=true){
   if(foot)ensureWalkData()
   releasePad()
-  eyeOffset=null;pendingYaw=pendingTilt=bodyOffset=0
+  eyeOffset=null;bodyOffset=0
   const fromDist=walking?chase*range:dist
   flight.lift=flight.rise=flight.speed=flight.bank=0
-  if(!foot)unlock()
+  if(!foot){interact.sitState.standUp({silent:true});if(minigames.isActive())minigames.stopGame(true);mobileSprint=false;unlock()}
+  else if(interact.sitState.isSitting())interact.sitState.standUp({silent:true})
   current=id;walking=foot;stepGoal=null;keys={}
   followDistance=Infinity
   ride=air=front=false;landing=null;laugh=0;jumpY=jumpVy=landRecoil=0;player.root.visible=foot;skills()
@@ -487,10 +631,16 @@ async function start(){
  function go(id){stop();visit(id,walking && id!=='ALL');$('atlas').close()}
  function change(dir){let list=path.includes(current)?path:all.map(a=>a[0]);go(list[(list.indexOf(current)+dir+list.length)%list.length])}
  function move(dx,dz){
+  if(noclip){
+   focus.x=clamp(focus.x+dx,-300,300);focus.z=clamp(focus.z+dz,-200,400)
+   if(!(air||cheatFly)){const h=surfaceAt(focus.x,focus.z,focus.y);if(h!==null)focus.y=h}
+   return true
+  }
+  const flying=air||cheatFly
   let n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.22)),moved=false
   for(let i=0;i<n;i++)for(let [x,z] of [[dx/n,0],[0,dz/n]]){
    if(!x&&!z)continue
-   if(air){
+   if(flying){
     const u=clamp(focus.x+x,-273,273),v=clamp(focus.z+z,-163,373)
     const gMin=(surface(u,v)??0)+.15
     if(!hitsAir(u,focus.y,v)){focus.x=u;focus.z=v;moved=true;continue}
@@ -505,9 +655,16 @@ async function start(){
     }
     continue
    }
-   let h=surfaceAt(focus.x+x,focus.z+z,focus.y)
-   if(h===null||hitsWall(focus.x+x,h,focus.z+z))continue
-   focus.x+=x;focus.z+=z;focus.y=h;moved=true
+   const nx=focus.x+x,nz=focus.z+z
+   const stepRes=collision.canCrossHorizontal(focus.x,focus.z,nx,nz,focus.y+jumpY,focus.y,{flying:false,noclip,radius:ride?.34:.28})
+   if(!stepRes.ok)continue
+   const prevY=focus.y
+   focus.x=nx;focus.z=nz
+   if(jumpY<=.02&&stepRes.targetY!==null){
+    if(stepRes.targetY<prevY-.18){jumpY=prevY-stepRes.targetY;focus.y=stepRes.targetY;jumpVy=0}
+    else focus.y=stepRes.targetY
+   }
+   moved=true
   }
   return moved
  }
@@ -532,9 +689,9 @@ async function start(){
    const turn=ds*curvature,mid=heading+turn/2
    const x=focus.x-ds*Math.sin(mid)-.55*turn*Math.cos(mid)
    const z=focus.z-ds*Math.cos(mid)+.55*turn*Math.sin(mid)
-   const h=surfaceAt(x,z,focus.y)
-   if(h===null||hitsWall(x,h,z)){stepGoal=null;break}
-   focus.set(x,h,z);heading+=turn
+   const stepRes=collision.canCrossHorizontal(focus.x,focus.z,x,z,focus.y,focus.y,{flying:false,noclip,radius:.34})
+   if(!stepRes.ok){stepGoal=null;break}
+   focus.set(x,stepRes.targetY??focus.y,z);heading+=turn
    if(r||stepGoal||!follow)yaw=heading
   }
  }
@@ -546,57 +703,73 @@ async function start(){
  // The ground walk mask cannot represent overhead stairs or multiple floors.
  const boom=new T.Raycaster(),hits=[]
  function clearDistance(origin,offset,length){
-  ensureWalkData()
-  boom.set(origin,offset);boom.far=length+.3
-  for(const mesh of buildings){
-   // Thin balusters otherwise retract the camera at every post.
-   if(mesh.material.name==='楼梯不锈钢'||mesh.material.name==='不锈钢栏杆'||mesh.material.name==='教室玻璃'||mesh.material.name==='礼堂幕墙透玻'||mesh.material.name==='礼堂采光透玻')continue
-   const box=mesh.geometry.boundingBox
-   if(box.distanceToPoint(origin)>boom.far||!boom.ray.intersectsBox(box))continue
-   const parts=cameraParts.get(mesh)
-   if(!parts)mesh.raycast(boom,hits)
-   else for(const part of parts){
-    const bounds=part.geometry.boundingBox
-    if(bounds.distanceToPoint(origin)<=boom.far&&boom.ray.intersectsBox(bounds))part.raycast(boom,hits)
-   }
-  }
-  for(const hit of hits)length=Math.min(length,Math.max(0,hit.distance-.3))
-  hits.length=0
-  if(offset.y<0)length=Math.min(length,(origin.y-focus.y-.25)/-offset.y)
-  return length
+  return collision.getClearCameraDistance(origin,offset,length)
  }
- let bodyOffset=0
+ let bodyOffset=0,stepDist=0,npcChatCooldown=0,wasSitting=false,lastSeatStand=null
+ let photo=null
+ function detectSurface(x,z,y){
+  if(y>0.35){
+   if(rm302?.inRoom?.(focus)||rm315?.inRoom?.(focus)||hall?.inZone?.(focus))return 'wood'
+   return 'stone'
+  }
+  if(season==='winter'&&snowSlider.valueAsNumber>15)return 'snow'
+  if(x>=-152&&x<=-47.5&&z>=46&&z<=224.5)return (x>=-140&&x<=-59&&z>=58&&z<=212)?'grass':'track'
+  if((x>=-92&&x<=4&&z>=-60&&z<=-10)||(x>=-40&&x<=10&&z>=255&&z<=305))return 'grass'
+  return 'stone'
+ }
+ function isIndoorPos(p){
+  if(!p)return false
+  if(rm302?.inRoom?.(p)||rm315?.inRoom?.(p)||hall?.inZone?.(p))return true
+  if(p.x>=-128&&p.x<=-46.5&&p.z>=-19&&p.z<=34&&p.y<12)return true
+  if(p.x>=-25.5&&p.x<=32.5&&p.z>=-50&&p.z<=14.5&&p.y<8)return true
+  return false
+ }
  function stepHeight(forward,side=0){
   const a=player.root.rotation.y,s=Math.sin(a),c=Math.cos(a)
   return surfaceAt(focus.x-forward*s+side*c,focus.z-forward*c-side*s,focus.y,true)??focus.y
  }
- function update(dt,t){
-  // Spread bursts of mouse events over frames without changing the total turn.
-  if(pendingYaw||pendingTilt){
-   const k=Math.abs(pendingYaw)+Math.abs(pendingTilt)<.0001?1:1-Math.exp(-dt*38)
-   yaw+=pendingYaw*k
-   tilt=clamp(tilt+pendingTilt*k,walking?-1.25:-1.55,walking&&!firstPerson?1.27:1.55)
-   pendingYaw*=1-k;pendingTilt*=1-k
-  }
+ function update(dt,t,rawDt=dt){
   if(!paused)clock+=dt
   if(tour&&!paused){
    travel+=dt;yaw+=dt*.091
    if(travel>8){travel=0;visit(path[(path.indexOf(current)+1)%path.length])}
   }
-  const fast=pressed('ShiftLeft')||keys.ShiftRight
+  const fast=pressed('ShiftLeft')||keys.ShiftRight||mobileSprint||stickSprint
   const forward=(+!!keys.KeyW)-(+!!keys.KeyS),right=(+!!keys.KeyD)-(+!!keys.KeyA)
   const up=tour?0:(+!!pressed('KeyE'))-(+!!pressed('KeyQ'))
+  const flyUp=(+!!keys.Space)+(+!!held.has('FlyUp'))+(+!!pressed('KeyE'))
+  const flyDown=(+!!keys.ControlLeft)+(+!!keys.ControlRight)+(+!!held.has('FlyDown'))+(+!!pressed('KeyQ'))
+  const isFlying=air||cheatFly
+  let lockPose=null
   if(walking){
-   const speed=(air?(fast?30:15):ride?(fast?13:7.6):(fast?7.2:2.75))*dt
+   lockPose=minigames.getLockPose()
+   const sitting=interact.sitState.isSitting()
+   if(sitting){lastSeatStand=interact.sitState.getSeat()?.standPos||null}
+   else if(wasSitting&&lastSeatStand){
+    const sh=surfaceAt(lastSeatStand.x,lastSeatStand.z,lastSeatStand.y)
+    if(sh!==null&&(noclip||!hitsWall(lastSeatStand.x,sh,lastSeatStand.z)))focus.set(lastSeatStand.x,sh,lastSeatStand.z)
+    lastSeatStand=null
+   }
+   wasSitting=sitting
+   const boost=minigames.getSpeedBoost?.()||1
+   const speed=(isFlying?(fast?32:16):ride?(fast?13:7.6):(fast?7.2:2.75))*speedMul*boost*dt
    const turnKeys=(+!!keys.ArrowRight)-(+!!keys.ArrowLeft)
-   if(!ride)yaw-=turnKeys*dt*1.8
-   tilt=clamp(tilt+((+!!keys.ArrowDown)-(+!!keys.ArrowUp))*dt,-1.25,firstPerson?1.55:1.27)
+   if(!ride&&!lockPose)yaw-=turnKeys*dt*1.8
+   if(!lockPose)tilt=clamp(tilt+((+!!keys.ArrowDown)-(+!!keys.ArrowUp))*dt,-1.25,firstPerson?1.55:1.27)
    const x=focus.x,z=focus.z,y=focus.y
    if(laugh>0){
     laugh=Math.max(0,laugh-dt)
     if(!laugh)skills()
    }
-   if(landing){
+   if(lockPose){
+    focus.set(lockPose.pos.x,lockPose.pos.y,lockPose.pos.z)
+    yaw=heading=lockPose.yaw
+    if(typeof lockPose.tilt==='number')tilt=lockPose.tilt
+    stepGoal=null
+   }else if(sitting){
+    interact.sitState.applyToPlayer(focus,y0=>{heading=y0})
+    stepGoal=null
+   }else if(landing){
     focus.x=T.MathUtils.damp(x,landing.x,6,dt);focus.z=T.MathUtils.damp(z,landing.z,6,dt)
     if(Math.hypot(focus.x-landing.x,focus.z-landing.z)<.2)verticalTime+=dt
     const duration=Math.max(.48,(startHeight-landing.y)/17)
@@ -606,8 +779,8 @@ async function start(){
     if(verticalTime>=duration){focus.copy(landing);landing=null;skills()}
    }else{
     const f=forward-joy[1],r=right+joy[0]
-    const canMove=!laugh&&(!air||verticalTime>=1.9||focus.y>=startHeight+3.5)
-    if(ride){
+    const canMove=!laugh&&(cheatFly||!air||verticalTime>=1.9||focus.y>=startHeight+3.5)
+    if(ride&&!cheatFly){
      cycleStep(f,r+turnKeys,speed*(forward?wasdScale:1),dt)
     }else if(canMove&&(f||r)){
      stepGoal=null
@@ -617,38 +790,61 @@ async function start(){
      const dx=stepGoal.x-x,dz=stepGoal.z-z,d=Math.hypot(dx,dz),step=Math.min(d,speed)
      if(d<.28||!move(dx/d*step,dz/d*step)||(stepGoal.time-=dt)<0)stepGoal=null
     }
-    if(air){
+    if(cheatFly){
+     const vDir=clamp(flyUp-flyDown,-1,1),vStep=vDir*(fast?18:9)*speedMul*dt
+     if(noclip){
+      focus.y=clamp(focus.y+vStep,-8,140)
+     }else{
+      const {floor,ceiling}=flightLimits(focus.x,focus.z,focus.y)
+      const hi=Math.max(ceiling,90),nextY=clamp(focus.y+vStep,floor,hi)
+      if(!vStep)focus.y=clamp(Math.max(focus.y,floor),floor,hi)
+      else if(!hitsAir(focus.x,nextY,focus.z))focus.y=nextY
+     }
+     flight.lift=T.MathUtils.damp(flight.lift,1,8,dt)
+    }else if(air){
+     const vAir=clamp(flyUp-flyDown,-1,1)
      const {floor,ceiling}=flightLimits(focus.x,focus.z,focus.y)
-     if(up&&focus.y>=Math.max(floor,startHeight+3.5))verticalTime=1.9
+     if(vAir&&focus.y>=Math.max(floor,startHeight+3.5))verticalTime=1.9
      if(verticalTime<1.9){
       verticalTime+=dt
-      // Leave headroom for the lower beams and lamps at the exit.
       const target=Math.min(ceiling-.18,Math.max(35,floor))
       focus.y=T.MathUtils.lerp(startHeight,target,T.MathUtils.smoothstep(verticalTime,0,1.9))
      }else{
-      const nextY=clamp(focus.y+up*(fast?8:4)*dt,floor,ceiling)
-      if(!up)focus.y=clamp(Math.max(focus.y,floor),floor,ceiling)
-      else if(!hitsAir(focus.x,nextY,focus.z))focus.y=nextY
+      const nextY=clamp(focus.y+vAir*(fast?8:4)*speedMul*dt,floor,ceiling)
+      if(!vAir)focus.y=clamp(Math.max(focus.y,floor),floor,ceiling)
+      else if(noclip||!hitsAir(focus.x,nextY,focus.z))focus.y=nextY
      }
      flight.lift=T.MathUtils.smoothstep(verticalTime,0,.39)
      if(verticalTime<1)tilt=T.MathUtils.damp(tilt,.42,4,dt)
-    }else{const sh=surfaceAt(focus.x,focus.z,focus.y);if(sh!==null)focus.y=T.MathUtils.damp(focus.y,sh,18,dt)}
+    }else if(jumpY<=.02&&jumpVy<=0){const sh=surfaceAt(focus.x,focus.z,focus.y);if(sh!==null)focus.y=T.MathUtils.damp(focus.y,sh,18,dt)}
    }
-   const dx=focus.x-x,dz=focus.z-z,moving=Math.hypot(dx,dz)
+   const dx=focus.x-x,dz=focus.z-z,moving=(lockPose||sitting)?0:Math.hypot(dx,dz)
    if(moving&&front){front=false;skills()}
    const target=moving?Math.atan2(-dx,-dz):yaw+(laugh||front?pi:0)
    const turn=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))
-   if(!ride)heading+=turn*(1-Math.exp(-(air?8:14)*dt))
-   if(air||landing){
+   if(!ride&&!lockPose&&!sitting)heading+=turn*(1-Math.exp(-(isFlying?8:14)*dt))
+   if(isFlying||landing){
     const elapsed=Math.max(dt,.001)
     flight.rise=clamp((focus.y-y)/(23*elapsed),-1,1)
-    flight.speed=T.MathUtils.damp(flight.speed,air?Math.min(1.35,moving/(14*elapsed)):0,6,dt)
-    flight.bank=T.MathUtils.damp(flight.bank,air&&moving?clamp(turn*2.4,-1,1):0,7,dt)
+    flight.speed=T.MathUtils.damp(flight.speed,isFlying?Math.min(1.35,moving/(14*elapsed)):0,6,dt)
+    flight.bank=T.MathUtils.damp(flight.bank,isFlying&&moving?clamp(turn*2.4,-1,1):0,7,dt)
    }else flight.bank=flight.speed=flight.rise=0
-   const sprint=!!(fast&&!ride&&!air&&!landing&&!laugh&&moving>.001)
+   const sprint=!!(fast&&!ride&&!isFlying&&!landing&&!laugh&&!sitting&&!lockPose&&moving>.001)
+   if(moving>.002&&!ride&&!isFlying&&!landing&&!sitting&&!lockPose&&jumpY<=.01){
+    stepDist+=moving
+    const stride=sprint?1.05:.72
+    if(stepDist>=stride){stepDist%=stride;audio.playStep(detectSurface(focus.x,focus.z,focus.y))}
+    npcChatCooldown-=dt
+    if(npcChatCooldown<=0){
+     npcChatCooldown=1.2
+     const hit=students?.interactNear?.(focus,'walk')
+     if(hit)bubbles.show('npc-'+hit.npcIndex,{pos:hit.npcPos,text:hit.text,kind:'chat',ttl:3.2})
+    }
+   }else if(!moving)stepDist=0
+   player.setSitting?.(sitting)
    player.root.rotation.y=ride?heading+(front?pi:0):firstPerson?yaw:heading
    let steps=null
-   if(!ride&&!air&&!landing&&!laugh){
+   if(!ride&&!isFlying&&!landing&&!laugh&&!sitting&&!lockPose){
     const center=stepHeight()
     const ahead=moving?stepHeight(.4):center,behind=moving?stepHeight(-.4):center,rise=ahead-behind
     // Smooth the pelvis and chase camera, never the collision position.
@@ -658,24 +854,28 @@ async function start(){
      steps={rise,height:stepHeight}
     }
    }else bodyOffset=0
-   if(role!==2&&!ride&&!air&&!landing){
-    if(jumpY>0||jumpVy>0){
-     let nextJ=jumpY+jumpVy*dt-9.5*dt*dt
-     jumpVy-=19*dt
-     if(jumpVy>0){
-      const {ceiling}=flightLimits(focus.x,focus.z,focus.y+jumpY)
-      const maxJ=Math.max(0,ceiling-focus.y)
-      if(nextJ>=maxJ){nextJ=maxJ;jumpVy=0}
+   if(!ride&&!isFlying&&!landing){
+    const groundedNow=jumpY<=.02&&jumpVy<=0
+    if(jumpBuf.consume(groundedNow,dt)){
+     jumpVy=(collision.config?.velocity||6.7)*jumpMul;landRecoil=0;skills()
+    }
+    if(jumpY>0||jumpVy!==0){
+     const vRes=collision.resolveVertical(focus.x,focus.z,focus.y,jumpY,jumpVy,dt,{
+      lowGravity,noclip,flying:isFlying,
+      ceilingAt:(cx,cz,cy)=>flightLimits(cx,cz,cy).ceiling,
+     })
+     focus.y=vRes.y;jumpY=vRes.jumpY;jumpVy=vRes.jumpVy
+     if(vRes.landed){
+      landRecoil=Math.min(1,Math.max(.35,vRes.impactSpeed/10))
+      if(vRes.impactSpeed>1.8)audio.playStep(detectSurface(focus.x,focus.z,focus.y))
+      skills()
      }
-     if(nextJ<=0&&jumpVy<=0){
-      jumpY=0;jumpVy=0;landRecoil=1;skills()
-     }else jumpY=nextJ
     }
     if(landRecoil>0)landRecoil=Math.max(0,landRecoil-dt*5.5)
-   }else{jumpY=jumpVy=landRecoil=0}
+   }else{jumpY=jumpVy=landRecoil=0;jumpBuf.reset()}
    player.root.position.copy(focus);player.root.position.y+=.08+bodyOffset+jumpY
    const jumpState=(jumpY>.001||jumpVy>.001||landRecoil>.001)?{y:jumpY,vy:jumpVy,recoil:landRecoil}:null
-   player.pose(dt,t*.001,role,moving,ride,air||landing?flight:null,laugh,sprint,firstPerson,tilt,steer,steps,jumpState)
+   player.pose(dt,t*.001,role,moving,ride,isFlying||landing?flight:null,laugh,sprint,firstPerson,tilt,steer,steps,jumpState)
   }else{
    const arrows=(+!!keys.ArrowUp)-(+!!keys.ArrowDown),side=(+!!keys.ArrowRight)-(+!!keys.ArrowLeft)
    const f=(forward-joy[1])*wasdScale+arrows,r=(right+joy[0])*wasdScale+side
@@ -693,8 +893,10 @@ async function start(){
    // Keep the camera above ground even when zooming or tilting after a descent.
    focus.y=clamp(focus.y,1.6-(eyeOffset?.y??dist*Math.sin(tilt)),350)
   }
-  const fov=walking&&firstPerson?96:49
-  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+  if(!photo?.isOpen()){
+   const fov=walking&&firstPerson?96:49
+   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+  }
   camera.rotation.set(-tilt,yaw,0,'YXZ');camera.position.copy(focus)
   if(!walking)camera.position.add(eyeOffset??new V(0,0,dist).applyQuaternion(camera.quaternion))
   else if(firstPerson){
@@ -702,11 +904,17 @@ async function start(){
    player.eye(role,camera.position)
   }else{
    const offset=new V(0,0,1).applyQuaternion(camera.quaternion)
-   const sprintCam=!!(walking&&(keys.ShiftLeft||keys.ShiftRight)&&!ride&&!air&&!landing&&!laugh&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD))
+   const rightVec=new V(1,0,0).applyQuaternion(camera.quaternion)
+   const sprintCam=!!(walking&&fast&&!ride&&!isFlying&&!landing&&!laugh&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||Math.hypot(joy[0],joy[1])>.2))
    chase=T.MathUtils.damp(chase,role===2?(laugh?3.64:4.15+.72*flight.speed+(sprintCam?.45:0)):ride?5.6:4.85+(sprintCam?.45:0),11,dt)
    let length=chase*range*(viewH()<690&&viewH()>540?1.16:1)
    camera.position.y+=bodyOffset+jumpY*.55+(role===2?1.02:1.34)
-   length=clearDistance(camera.position,offset,length)
+   if(!front){
+    const shoulder=typeof lockPose?.camOffsetX==='number'?lockPose.camOffsetX:.38
+    const clearRight=noclip?shoulder:clearDistance(camera.position,rightVec,shoulder)
+    camera.position.addScaledVector(rightVec,clearRight)
+   }
+   length=noclip?length:clearDistance(camera.position,offset,length)
    // Retract immediately; ease back out after clearing the obstacle.
    followDistance=length<followDistance?length:T.MathUtils.damp(followDistance,length,8,dt)
    player.root.visible=followDistance>1
@@ -719,8 +927,12 @@ async function start(){
    if(!walking)camera.position.y+=Math.sin(p*pi)*33
    if(p===1)transition=null
   }
-  motionResolution(dt,t)
+  updateFpsGovernor(rawDt,t)
   board.update(clock,walking?focus:null)
+  rm315?.update?.(clock,dt,walking?focus:null)
+  venues.update(clock,dt,camera.position,night)
+  minigames.update(clock,dt,camera.position,walking?focus:null)
+  audio.updateAmbience(season,night,isIndoorPos(camera.position),paused?0:dt)
   draw(clock,walking,dt,walking?focus:null)
  }
  const ray=new T.Raycaster(),pointers=new Map()
@@ -729,44 +941,61 @@ async function start(){
   ray.setFromCamera({x:vx/viewW()*2-1,y:1-vy/viewH()*2},camera)
   return ray.intersectObjects([...surfaces,...buildings],false)[0]
  }
- let freeLook=false
- function lockView(){
-  if(freeLook)return
+ let freeLook=false,mouseDrag=null,plReason='gesture'
+ let plBlocked=(()=>{try{return window.self!==window.top&&location.protocol!=='file:'&&(window.origin==='null'||location.origin==='null')}catch{return true}})()
+ function lockView(reason='gesture'){
+  if(freeLook||plBlocked||isOverlayOpen())return
   stop()
   document.activeElement?.blur()
-  freeLook=true
+  freeLook=true;plReason=reason
   try{
    if(!canvas.requestPointerLock)return lockFailed()
-   canvas.requestPointerLock()?.catch(lockFailed)
+   const req=canvas.requestPointerLock()
+   if(req&&typeof req.catch==='function')req.catch(()=>lockFailed())
   }catch{lockFailed()}
  }
  function lockFailed(){
   if(!freeLook||document.pointerLockElement===canvas)return
   freeLook=false
-  toast('未能锁定鼠标，请允许浏览器锁定指针后重新点击场景')
+  if(plReason==='gesture'){
+   if(!plBlocked){plBlocked=true;toast('当前环境支持左键拖拽旋转视角')}
+  }else{
+   toast('点击画面锁定视角')
+  }
  }
- document.addEventListener('pointerlockerror',lockFailed)
+ document.addEventListener('pointerlockerror',()=>lockFailed())
  document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==canvas){
-   freeLook=false;pointers.clear();pendingYaw=pendingTilt=0
-  }else if(!freeLook)unlock()
-  hints()
+   freeLook=false;pointers.clear()
+  }else{mouseDrag=null;if(!freeLook)unlock()}
+  hints();syncCenterDot()
  })
- document.addEventListener('mousemove',e=>{
-  if(!freeLook||document.pointerLockElement!==canvas||document.querySelector('dialog[open]'))return
-  const dx=e.movementX,dy=e.movementY
-  if(!walking&&(e.buttons&2)){
+ function applyMouseDelta(dx,dy,buttons){
+  if(!walking&&(buttons&2)){
    panBy(-(dx*Math.cos(yaw)+dy*Math.sin(yaw))*dist/viewH(),(dx*Math.sin(yaw)-dy*Math.cos(yaw))*dist/viewH())
    return
   }
   if(!walking&&!eyeOffset)eyeOffset=camera.position.clone().sub(focus)
-  pendingYaw-=dx*(walking?.004:.0012)
-  pendingTilt+=dy*(walking?.0032:-.001)
+  yaw-=dx*(walking?.004:.0012)*sensitivity
+  tilt=clamp(tilt+dy*(walking?.0032:-.001)*sensitivity,walking?-1.25:-1.55,walking&&!firstPerson?1.27:1.55)
+ }
+ document.addEventListener('mousemove',e=>{
+  if(isOverlayOpen())return
+  if(freeLook&&document.pointerLockElement===canvas){
+   applyMouseDelta(e.movementX,e.movementY,e.buttons)
+   return
+  }
+  if(mouseDrag&&(e.buttons&1||e.buttons&2)){
+   const dx=e.clientX-mouseDrag.x,dy=e.clientY-mouseDrag.y
+   mouseDrag.x=e.clientX;mouseDrag.y=e.clientY
+   applyMouseDelta(dx,dy,e.buttons)
+  }
  })
+ window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')mouseDrag=null})
  function unlock(){
-  freeLook=false
-  pendingYaw=pendingTilt=0
+  freeLook=false;mouseDrag=null
   if(document.pointerLockElement===canvas)document.exitPointerLock()
+  syncCenterDot()
  }
  let drag=false,lastTap=0,oldGap=0
  function zoom(scale){
@@ -780,11 +1009,18 @@ async function start(){
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
   if(e.pointerType==='mouse'){
+   if(isOverlayOpen())return
    if(!freeLook){
-    if(e.button===0&&!e.altKey)lockView()
+    if(e.button===0&&!e.altKey){
+     mouseDrag={x:e.clientX,y:e.clientY}
+     lockView('gesture')
+    }else if(e.button===2){
+     mouseDrag={x:e.clientX,y:e.clientY}
+    }
    }else if(document.pointerLockElement===canvas){
     if(walking&&e.button===2&&role===2)$('laugh').click()
-    if(walking&&e.button===0&&primary302)interact302(primary302)
+    if(walking&&e.button===0&&primary315)interactActiveRoom(primary315)
+    else if(walking&&e.button===0&&primary302)interact302(primary302)
    }
    return
   }
@@ -805,14 +1041,14 @@ async function start(){
    if(oldGap&&gap)zoom(oldGap/gap);oldGap=gap;return
   }
   if(walking){
-   yaw-=dx*.005;tilt=clamp(tilt+dy*.004,-1.25,firstPerson?1.55:1.27)
+   yaw-=dx*.005*sensitivity;tilt=clamp(tilt+dy*.004*sensitivity,-1.25,firstPerson?1.55:1.27)
   }else if(eyeOffset){
    // Keep the eye fixed relative to the pan anchor; rotate only the view.
    if(!eyeOffset)eyeOffset=camera.position.clone().sub(focus)
-   yaw-=dx*.0012
-   tilt=clamp(tilt-dy*.001,-1.55,1.55)
+   yaw-=dx*.0012*sensitivity
+   tilt=clamp(tilt-dy*.001*sensitivity,-1.55,1.55)
   }else{
-   yaw-=dx*.005;tilt=clamp(tilt-dy*.004,.12,1.555)
+   yaw-=dx*.005*sensitivity;tilt=clamp(tilt-dy*.004*sensitivity,.12,1.555)
   }
  }
  canvas.onlostpointercapture=e=>{if(!document.pointerLockElement)pointers.delete(e.pointerId)}
@@ -822,12 +1058,19 @@ async function start(){
   pointers.delete(e.pointerId);unlock()
   if(!drag&&walking&&role===2&&e.button===2)$('laugh').click()
   if(drag||e.button!==0)return
+  if(rm315&&rm315.inZone(walking?focus:camera.position)){
+   const [vx,vy]=toViewXY(e.clientX,e.clientY)
+   ray.setFromCamera({x:vx/viewW()*2-1,y:1-vy/viewH()*2},camera)
+   const hit315=rm315.pick(ray)
+   if(hit315&&rm315UI.some(u=>u.item.id===hit315&&u.near)){interact315(hit315);return}
+  }
   if(rm302&&rm302.inZone(walking?focus:camera.position)){
    const [vx,vy]=toViewXY(e.clientX,e.clientY)
    ray.setFromCamera({x:vx/viewW()*2-1,y:1-vy/viewH()*2},camera)
    const hit302=rm302.pick(ray)
    if(hit302&&rm302UI.some(u=>u.item.id===hit302&&u.near)){interact302(hit302);return}
   }
+  if(walking&&(e.pointerType==='touch'||isCoarse()))return
   let h=pick(e);if(!h)return
   let id=h.object.userData.id
   if(walking){if(laugh||landing)return;stepGoal={x:h.point.x,z:h.point.z,time:3};return}
@@ -842,10 +1085,15 @@ async function start(){
   if(!stick.hasPointerCapture(e.pointerId))return
   let box=stick.getBoundingClientRect()
   const [x,y]=toViewDelta(e.clientX-(box.left+box.width/2),e.clientY-(box.top+box.height/2))
-  let l=Math.max(32,Math.hypot(x,y))
+  const raw=Math.hypot(x,y),l=Math.max(32,raw)
   joy=[x/l,y/l];stick.firstChild.style.transform='translate('+joy[0]*32+'px,'+joy[1]*32+'px)'
+  stickSprint=Math.min(1,raw/32)>.88
+  stick.classList.toggle('sprinting',stickSprint||mobileSprint)
  }
- stick.onpointerup=stick.onpointercancel=()=>{joy=[0,0];stick.firstChild.style.transform='none'}
+ stick.onpointerup=stick.onpointercancel=()=>{
+  joy=[0,0];stickSprint=false;stick.firstChild.style.transform='none'
+  stick.classList.toggle('sprinting',mobileSprint)
+ }
 
  const symbols=[
   ['#2764ae','M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7'],
@@ -857,7 +1105,7 @@ async function start(){
  ]
  const marks=[]
  for(const [id,name,x,z] of all.slice(1)){
-  const b=document.createElement('button');b.className='tag'
+  const b=document.createElement('button');b.type='button';b.className='tag';b.style.display='none'
   const [color,d]=symbols[/GATE|U02/.test(id)?1:/DORM|STAFF|CANTEEN|U01/.test(id)?2:/TRACK|STAND|GYM|NET|B_|TENNIS/.test(id)?3:/HALL|TOWER|STATUE|YOUTH/.test(id)?4:/POND|LAKE|GARDEN|YARD|PLAZA/.test(id)?5:0]
   b.style.left=b.style.top='0'
   b.style.setProperty('--type',color)
@@ -922,6 +1170,11 @@ async function start(){
     if(id==='U01')u+=24
     c.fillStyle=id===current?'#146451':'#fffdf2';c.beginPath();c.roundRect(u-w/2,v-17,w,34,9);c.fill()
     c.fillStyle=id===current?'white':'#234b43';c.fillText(label,u,v)
+    if(passport?.isUnlocked(id)){
+     c.beginPath();c.arc(u+w/2-3,v-14,9,0,pi*2);c.fillStyle='#19916d';c.fill()
+     c.strokeStyle='#fffdf2';c.lineWidth=2;c.stroke()
+     c.beginPath();c.moveTo(u+w/2-7,v-14);c.lineTo(u+w/2-4,v-11);c.lineTo(u+w/2+1,v-17);c.stroke()
+    }
     dots.push([u,v,w,id])
    }
   }
@@ -963,19 +1216,67 @@ async function start(){
   tilt=.055
   toast(gym?'已进入风雨操场':'已进入食堂 · 一层')
  }
- const board=alumniBoard(scene)
- const besideBoard=()=>walking&&!air&&board.near(focus)
- $('boardPrompt').onclick=()=>{
-  if(!besideBoard())return
-  unlock();keys={};releasePad();stick.onpointercancel();stepGoal=null
-  board.open()
+ function go315(spot='podium'){
+  stop();$('atlas').close()
+  if(!rm315){go302();return}
+  if(spot==='door'){
+   visit('TEACH_W2',true,[31.75,158.7],false)
+   focus.set(31.75,7.2,158.7);yaw=heading=.68;tilt=-.08
+   toast('已到达高三（15）班门牌')
+  }else{
+   visit('TEACH_W2',true,[29.6,155.1],false)
+   focus.set(29.6,7.2,155.1);yaw=heading=-1.16;tilt=-.02
+   toast('已到达高三（15）班 · 蜜蜂王讲台')
+  }
+  skills()
  }
+ const board=alumniBoard(scene)
+ const minigames=createMinigames({
+  scene,venues,collision,profile,audio,toast,bubbles,
+  onCredits:(amt,reason)=>{if(amt)toast?.(`+${amt} 学分 · ${reason||''}`)},
+  onLockControl(locked,info){
+   if(locked&&info?.pose){
+    focus.set(info.pose.pos.x,info.pose.pos.y,info.pose.pos.z)
+    yaw=heading=info.pose.yaw;tilt=info.pose.tilt??.08
+    stepGoal=null;ride=false;air=false;landing=null;skills()
+   }
+  }
+ })
+ const passport=createPassport({spots:all.slice(1),toast,audio,onVisitSpot:id=>{go(id)}})
+ function syncPassportBadge(){
+  const p=passport.getProgress()
+  $('passportBadge').textContent=p.unlocked+'/'+p.total
+  $('passportBtn').title=`校园打卡护照（已打卡 ${p.unlocked}/${p.total}）`
+ }
+ syncPassportBadge()
+ interact.registerHotspot({
+  id:'alumni-board',priority:6,label:'毕业留言板',
+  near:()=>board.near(focus),
+  onTrigger:()=>{unlock();keys={};releasePad();stick.onpointercancel();stepGoal=null;board.open();return {ok:true,silent:true}},
+ })
+ hall?.registerInteractions?.(interact,{
+  sitApi:interact.sitState,audio,toast,
+  onPodium:sp=>{focus.set(sp.pos.x,sp.pos.y,sp.pos.z);yaw=heading=sp.yaw;tilt=sp.tilt??.04;stepGoal=null}
+ })
+ venues.registerInteractions(interact,minigames,interact.sitState)
+ realism?.registerInteractions?.(interact,{
+  toast,audio,
+  onCollectOsmanthus:(s,count,total)=>{
+   audio.playChime()
+   profile.markCollected('osmanthus',s.id,15)
+   if(count>=total){
+    profile.unlockFree('beePet','集齐5朵校园金桂')
+    toast('集齐5朵金桂！免费解锁「迷你小蜜蜂肩宠」🐝')
+   }
+  }
+ })
  function toBoard(){
   stop();$('atlas').close()
   visit('GARDEN',true,[96.8,295.9],false)
   yaw=heading=0;tilt=.06
  }
  const mapPlaces=[
+  {name:'十五班 · 蜜蜂王 (三教315)',keywords:'高三15班 三教 315 蜜蜂王',enter:()=>go315('podium')},
   {name:'九班 · 三教302',keywords:'高三9班 三教 302',enter:go302},
   {name:'毕业留言板 · 南门',goTo:toBoard},
   ...all.map(([id,name])=>id==='HALL'?{id,name:name+' · 若士楼',enter:enterHall}:
@@ -1006,7 +1307,39 @@ async function start(){
   if(!places.length)res.textContent='未找到地点'
  }
  const rm302=classrooms?.room302||null,rm302UI=[]
- let primary302=null
+ const rm315=classrooms?.room315||null,rm315UI=[]
+ let primary302=null,primary315=null,lastBeeCredit=0
+ function patBeeKing(){
+  if(!rm315?.beeKing)return
+  const quote=rm315.beeKing.pat()
+  audio.playChime()
+  if(rm315.beeAnchor)bubbles.show('bee-king',{pos:new V(rm315.beeAnchor.x,rm315.beeAnchor.y+.55,rm315.beeAnchor.z),text:quote,kind:'chat',ttl:4.8})
+  const now=performance.now()
+  if(now-lastBeeCredit>8000){
+   lastBeeCredit=now;profile.addCredits(10,'摸摸蜜蜂王')
+   toast(`🐝 ${quote}（+10 学分 · 讲台旁可挑战学霸问答！）`)
+  }else toast(`🐝 ${quote}`)
+ }
+ function interact315(id){
+  if(id==='quiz'){minigames.startQuiz();return}
+  if(id==='beeKing'){patBeeKing();return}
+  if($('roomBar').hidden||!rm315UI.some(u=>u.item.id===id&&!u.btn.hidden))return
+  const r=rm315.toggle(id,focus)
+  if(r.msg)toast(r.msg)
+  syncRoomButtons(rm315UI)
+ }
+ function interactActiveRoom(id){
+  if(primary315===id||($('ui').classList.contains('in-315')&&rm315UI.some(u=>u.item.id===id)))interact315(id)
+  else interact302(id)
+ }
+ function syncRoomButtons(list){
+  for(const u of list){
+   const on=u.item.getState()
+   u.btn.classList.toggle('active',on)
+   u.btn.title=u.item.label()
+   u.label.textContent='F · '+u.item.label()
+  }
+ }
  function interact302(id){
   if($('roomBar').hidden||!rm302UI.some(u=>u.item.id===id&&!u.btn.hidden))return
   const r=rm302.toggle(id,focus)
@@ -1018,54 +1351,134 @@ async function start(){
    const on=u.item.getState()
    u.btn.classList.toggle('active',on)
    u.btn.title=u.item.label()
-   u.label.textContent='E · '+u.item.label()
+   u.label.textContent='F · '+u.item.label()
   }
  }
  if(rm302){
   for(const item of rm302.items){
    const btn=document.createElement('button')
+   btn.type='button';btn.hidden=true
    btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+(icons[item.id]||icons.board)+'"/></svg>'+item.name
    btn.onclick=()=>interact302(item.id)
    $('roomBar').append(btn)
    const dot=document.createElement('button'),label=document.createElement('span')
-   dot.className='hotspot primary';dot.hidden=true;dot.append(label);dot.onclick=()=>interact302(item.id)
+   dot.type='button';dot.className='hotspot primary';dot.hidden=true;dot.append(label);dot.onclick=()=>interact302(item.id)
    $('targets').append(dot)
    rm302UI.push({item,btn,dot,label})
   }
   sync302Buttons()
+  if(rm302.seatAnchor){
+   interact.registerHotspot({
+    id:'room302-seat',zone:'room302',pos:rm302.seatAnchor.pos,radius:1.8,yRange:1.6,priority:5,
+    label:rm302.seatAnchor.label||'入座听课',enabled:()=>rm302.inRoom(focus),
+    onTrigger:()=>{interact.sitState.sitAt({pos:rm302.seatAnchor.pos,yaw:rm302.seatAnchor.yaw,label:'高三（9）班座位',seatId:'room302-seat',prevPos:focus});return {ok:true,silent:true}},
+   })
+  }
+  if(rm302.chalkAnchor){
+   interact.registerHotspot({
+    id:'room302-chalk',zone:'room302',pos:rm302.chalkAnchor,radius:2.6,yRange:2.4,priority:5,
+    label:'编辑黑板寄语',enabled:()=>rm302.inRoom(focus),
+    onTrigger:()=>{
+     unlock();keys={};releasePad();stick.onpointercancel();stepGoal=null
+     const st=rm302.getChalkboardText()
+     $('chalkInput').value=st.text||'';$('chalkDays').value=String(st.countdownDays??168)
+     $('chalkDialog').showModal()
+     return {ok:true,silent:true}
+    },
+   })
+  }
  }
- function update302UI(){
-  if(!rm302)return
+ if(rm315){
+  const qItem={id:'quiz',name:'学霸问答',anchor:rm315.quizAnchor||rm315.podiumPos,getState:()=>minigames.getActive?.()==='quiz',label:()=>'蜜蜂王学霸问答'}
+  for(const item of [...rm315.items,qItem]){
+   const btn=document.createElement('button')
+   btn.type='button';btn.hidden=true;btn.dataset.room='315'
+   btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+(icons[item.id]||icons.board)+'"/></svg>'+item.name
+   btn.onclick=()=>interact315(item.id)
+   $('roomBar').append(btn)
+   const dot=document.createElement('button'),label=document.createElement('span')
+   dot.type='button';dot.className='hotspot primary';dot.hidden=true;dot.dataset.room='315';dot.append(label);dot.onclick=()=>interact315(item.id)
+   $('targets').append(dot)
+   rm315UI.push({item,btn,dot,label})
+  }
+  syncRoomButtons(rm315UI)
+  if(rm315.beeAnchor){
+   interact.registerHotspot({
+    id:'room315-bee',zone:'room315',pos:rm315.beeAnchor,radius:2.6,yRange:2.2,priority:7,
+    label:'摸摸蜜蜂王',enabled:()=>rm315.inRoom(focus),
+    onTrigger:()=>{patBeeKing();return {ok:true,silent:true}},
+   })
+  }
+  if(rm315.quizAnchor){
+   interact.registerHotspot({
+    id:'room315-quiz',zone:'room315',pos:rm315.quizAnchor,radius:2.4,yRange:2.0,priority:6,
+    label:'蜜蜂王学霸问答',enabled:()=>rm315.inRoom(focus)&&!minigames.isActive?.(),
+    onTrigger:()=>{minigames.startQuiz();return {ok:true,silent:true}},
+   })
+  }
+  if(rm315.seatAnchor){
+   interact.registerHotspot({
+    id:'room315-seat',zone:'room315',pos:rm315.seatAnchor.pos,radius:1.8,yRange:1.6,priority:5,
+    label:rm315.seatAnchor.label||'入座听课',enabled:()=>rm315.inRoom(focus),
+    onTrigger:()=>{interact.sitState.sitAt({pos:rm315.seatAnchor.pos,yaw:rm315.seatAnchor.yaw,label:'高三（15）班座位',seatId:'room315-seat',prevPos:focus});return {ok:true,silent:true}},
+   })
+  }
+  if(rm315.chalkAnchor){
+   interact.registerHotspot({
+    id:'room315-chalk',zone:'room315',pos:rm315.chalkAnchor,radius:2.6,yRange:2.4,priority:5,
+    label:'朗读黑板寄语',enabled:()=>rm315.inRoom(focus),
+    onTrigger:()=>{toast('「在黎明到来之前，总有一段时间特别黑，你要偷偷努力，然后惊艳所有人」——蜜蜂王');return {ok:true,silent:true}},
+   })
+  }
+ }
+ function updateRoomUI(rm,list,cls,is315){
+  if(!rm)return false
   const pos=walking?focus:camera.position
-  const active=!$('ui').hidden&&rm302.inZone(pos)
-  if(!active&&!$('ui').classList.contains('in-302'))return
-  $('ui').classList.toggle('in-302',active)
-  const inside=active&&rm302.inRoom(pos),tmp=new V()
+  const active=!$('ui').hidden&&rm.inZone(pos)
+  if(!active&&!$('ui').classList.contains(cls))return false
+  $('ui').classList.toggle(cls,active)
+  if(!active){
+   for(const u of list){u.btn.hidden=true;u.dot.hidden=true;u.near=false}
+   if(is315)primary315=null;else primary302=null
+   return false
+  }
+  const inside=active&&rm.inRoom(pos),tmp=new V()
   let best=null,bestScore=Infinity,bx,by,hasButtons=false
-  for(const u of rm302UI){
+  for(const u of list){
    const {id,anchor}=u.item
    const d=Math.hypot(anchor.x-pos.x,anchor.z-pos.z)
-   u.near=active&&d<=2.1&&(inside||id==='frontDoor'||id==='backDoor')
+   const reach=id==='beeKing'||id==='quiz'?2.8:2.1
+   u.near=active&&d<=reach&&(inside||id==='frontDoor'||id==='backDoor')
    const show=inside||u.near
    if(u.btn.hidden===show)u.btn.hidden=!show
    hasButtons||=show
    if(!u.near)continue
    tmp.copy(anchor).project(camera)
-   const w=viewW(),h=viewH()
-   const x=(tmp.x+1)*w/2,y=(1-tmp.y)*h/2
+   const w=viewW(),h=viewH(),x=(tmp.x+1)*w/2,y=(1-tmp.y)*h/2
    if(tmp.z<=-1||tmp.z>=1||x<24||x>w-24||y<40||y>h-100)continue
    const score=Math.hypot(tmp.x,tmp.y)+d*.18
    if(score<bestScore){best=u;bestScore=score;bx=x;by=y}
   }
-  if($('roomBar').hidden===hasButtons)$('roomBar').hidden=!hasButtons
-  if(primary302!==(best?.item.id||null)){
-   primary302=best?.item.id||null
-   $('targets').hidden=!best
-   for(const u of rm302UI)u.dot.hidden=u!==best
-  }
+  if(active&&$('roomBar').hidden===hasButtons)$('roomBar').hidden=!hasButtons
+  if(is315)primary315=best?.item.id||null;else primary302=best?.item.id||null
+  for(const u of list)u.dot.hidden=!active||u!==best
   if(best){
    best.dot.style.left=Math.round(bx)+'px';best.dot.style.top=Math.round(by)+'px'
    best.dot.classList.toggle('flip',bx>viewW()-160)
+  }
+  return active
+ }
+ function update302UI(){
+  const a302=updateRoomUI(rm302,rm302UI,'in-302',false)
+  const a315=updateRoomUI(rm315,rm315UI,'in-315',true)
+  if(a315)$('ui').classList.add('in-302')
+  if(!a302&&!a315){
+   if(!rm302UI.every(u=>u.btn.hidden))for(const u of rm302UI)u.btn.hidden=true
+   if(!rm315UI.every(u=>u.btn.hidden))for(const u of rm315UI)u.btn.hidden=true
+   primary302=primary315=null
+   $('targets').hidden=true
+  }else{
+   $('targets').hidden=!(primary302||primary315)
   }
  }
  $('query').oninput=list
@@ -1075,23 +1488,55 @@ async function start(){
  $('help').onclick=()=>{unlock();stop();$('guide').showModal()}
  document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.parentElement.close())
  $('prev').onclick=()=>change(-1);$('next').onclick=()=>change(1)
- const picker=$('picker'),choices=$('chooseRole').elements.character
+ const picker=$('picker'),choices=$('chooseRole').elements.character,styleRadios=$('chooseRole').elements.style
+ const syncStyleRow=()=>{
+  const sr=$('styleRow')
+  if(sr)sr.hidden=choices.value==='baby'
+ }
+ for(const r of choices)r.addEventListener('change',syncStyleRow)
+ for(const r of styleRadios)r.addEventListener('change',()=>player.setStyle?.(Number(r.value)))
  $('walk').onclick=()=>{
   unlock();keys={};stick.onpointercancel()
   choices[role].checked=true
+  const curStyle=player.getStyle?.()??0
+  if(styleRadios?.[curStyle])styleRadios[curStyle].checked=true
+  syncStyleRow()
   $('origin').querySelector('b').textContent=walking?'当前位置':'出发地点 · '+(current==='ALL'?'南门':byId[current][1])
   $('depart').querySelector('span').textContent=walking?'继续漫游':'开始漫游'
   picker.showModal()
   choices[role].focus({preventScroll:true})
  }
- $('chooseRole').onsubmit=e=>{
-  e.preventDefault()
+ const submitRole=e=>{
+  e?.preventDefault?.()
+  if(!picker.open)return
   picker.close()
   stop()
+  if(styleRadios&&choices.value!=='baby')player.setStyle?.(Number(styleRadios.value))
   switchRole(roles.indexOf(choices.value))
   if(!walking)visit(current,true)
-  toast(matchMedia('(pointer:fine)').matches?'左键点击场景环顾 · Alt 释放鼠标':'左手摇杆移动 · 右手滑动转向')
+  if(matchMedia('(pointer:fine)').matches){
+   lockView('gesture')
+   toast('WASD移动 · Shift奔跑 · 空格跳跃 · V切视角 · F互动 · Tab作弊')
+  }else{
+   toast('左侧摇杆移动 · 滑屏转视角 · 右侧动作键')
+  }
  }
+ $('chooseRole').onsubmit=submitRole
+ $('depart').onclick=submitRole
+ $('chalkCancel').onclick=()=>$('chalkDialog').close()
+ $('chalkReset').onclick=()=>{
+  const def=rm302?.resetChalkboard?.()
+  if(def){$('chalkInput').value=def.text||'';$('chalkDays').value=String(def.countdownDays??168)}
+  audio.playClick();toast('已恢复默认黑板内容')
+ }
+ const submitChalk=e=>{
+  e?.preventDefault?.()
+  const days=Math.max(0,Math.min(999,Math.round(Number($('chalkDays').value)||0)))
+  rm302?.setChalkboardText?.($('chalkInput').value,days)
+  $('chalkDialog').close();audio.playClick();toast('黑板寄语已更新')
+ }
+ $('chalkForm').onsubmit=submitChalk
+ $('chalkSave').onclick=submitChalk
  $('fly').onclick=()=>{stop();visit(current)}
  $('home').onclick=()=>{stop();$('atlas').close();visit('ALL')}
  $('tour').onclick=()=>{if(tour){stop();return}paused=false;tour=true;travel=0;visit('GATE');toast('自动巡游中 · 拖动退出')}
@@ -1155,12 +1600,205 @@ async function start(){
   if(e.key==='Escape'||e.code==='KeyH')showSeasons(false)
  })
  applySeason()
- campusClock(i=>{if(night!==i){night=i;light(i)}},toast)
+ const clockCtrl=campusClock(
+  i=>{if(night!==i){night=i;light(i);venues.setTheme(i)}},
+  toast,
+  ({minute,phase})=>{classrooms?.setClockTime?.(minute,phase);students?.setSchedulePhase?.(phase)}
+ )
+ {const st=clockCtrl.getState();classrooms?.setClockTime?.(st.minute,st.phase);students?.setSchedulePhase?.(st.phase);venues.setTheme(night)}
+ photo=createPhotoMode({
+  renderer,scene,camera,audio,toast,profile,
+  onQuestComplete:q=>{toast(`📸 完成摄影打卡「${q.title}」+${q.reward}学分！`)},
+  getContext:()=>({
+   spotId:current,spotName:byId[current]?.[1]||'上顿渡校区',
+   playerPos:walking?focus:camera.position,
+   season,timeText:clockCtrl.getState().text,period:night,walking,
+   shardsComplete:minigames.getStats().shardsComplete,
+   renderFrame:()=>{if(renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio);draw(clock,walking,.016,walking?focus:null)},
+   onPose:p=>{if(p==='front')$('front').click();else if(p==='wave'||p==='cheer'){player.emote?.(p);audio.playClick()}},
+  }),
+  onToggleUI:vis=>{$('ui').hidden=!vis},
+ })
  $('tags').onclick=()=>{labels=!labels;$('tags').classList.toggle('active',labels);toast(labels?'显示地标':'隐藏地标')}
- $('photo').onclick=()=>{
-  if(renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)
-  draw(clock,walking,.016,walking?focus:null);const link=document.createElement('a');link.href=canvas.toDataURL();link.download='临川一中-'+byId[current][1]+'.png';link.click()
+ const toolsEl=$('tools'),toolsMoreBtn=$('toolsMoreBtn'),toolsMoreMenu=$('toolsMoreMenu')
+ function setToolsMore(open){
+  if(!toolsEl||!toolsMoreBtn)return
+  toolsEl.classList.toggle('more-open',!!open)
+  toolsMoreBtn.setAttribute('aria-expanded',String(!!open))
  }
+ if(toolsMoreBtn)toolsMoreBtn.onclick=e=>{
+  e.stopPropagation()
+  setToolsMore(!toolsEl.classList.contains('more-open'))
+ }
+ if(toolsMoreMenu)toolsMoreMenu.addEventListener('click',e=>{
+  if(e.target.closest('#help,#passportBtn,#rotate,#full'))setToolsMore(false)
+ })
+ document.addEventListener('pointerdown',e=>{
+  if(toolsEl?.classList.contains('more-open')&&!toolsEl.contains(e.target))setToolsMore(false)
+ })
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'||e.code==='KeyH')setToolsMore(false)
+ })
+ $('photo').onclick=e=>{
+  setToolsMore(false)
+  if(e?.shiftKey){photo.capture();return}
+  unlock();stop();photo.open()
+ }
+ $('passportBtn').onclick=()=>{setToolsMore(false);unlock();stop();passport.open()}
+ const syncSfxBtn=()=>{
+  const on=!audio.isMuted()
+  $('sfxBtn').setAttribute('aria-pressed',String(on))
+  $('sfxBtn').classList.toggle('active',on)
+  $('sfxBtn').title=on?'环境声景：开启（点击静音）':'环境声景：已静音（点击开启）'
+  $('sfxBtn').querySelector('path').setAttribute('d',icons[on?'volume':'muted'])
+ }
+ syncSfxBtn()
+ $('sfxBtn').onclick=()=>{audio.toggleMute();syncSfxBtn()}
+ const qOrder=['low','medium','high'],qMeta={low:['流畅','低'],medium:['标准','中'],high:['精致','高']}
+ const syncQualityBtn=()=>{
+  const q=getQuality?.()||'medium',[name,short]=qMeta[q]||qMeta.medium
+  $('qualityBadge').textContent=short
+  $('qualityBtn').title=`画质：${name}（点击切换）`
+ }
+ const applyQualityTier=tier=>{
+  setQuality?.(tier);resIdx=0;resScale=1.0;resize()
+  setMirrorEnabled?.((getQualityConfig?.()?.waterRes??0)>0)
+  syncQualityBtn();cheatPanel?.syncUI?.()
+ }
+ syncQualityBtn()
+ $('qualityBtn').onclick=()=>{
+  const cur=getQuality?.()||'medium'
+  const next=qOrder[(qOrder.indexOf(cur)+1)%qOrder.length]
+  applyQualityTier(next);audio.playClick()
+  toast(`画质已切换：${qMeta[next][0]}`)
+ }
+ const groundPlane=new T.Plane(new V(0,1,0),0)
+ function teleportTo(t){
+  if(!t)return
+  ensureWalkData();stop();$('atlas').close()
+  const tx=Number(t.x)||0,tz=Number(t.z)||0
+  const sid=t.spotId&&byId[t.spotId]?t.spotId:current
+  if(!walking)visit(sid,true,[tx,tz],false)
+  else if(t.spotId&&byId[t.spotId]){current=sid;modes()}
+  if(t.fly){cheatFly=true;cheatPanel?.setCheat('fly',true,{emit:false})}
+  const ty=Number.isFinite(t.y)?t.y:(surface(tx,tz)??0)
+  focus.set(tx,ty,tz)
+  if(Number.isFinite(t.yaw))yaw=heading=t.yaw
+  stepGoal=null;landing=null;jumpY=jumpVy=landRecoil=0;followDistance=Infinity
+  skills()
+ }
+ function blinkCrosshair(){
+  ensureWalkData()
+  ray.setFromCamera({x:0,y:0},camera)
+  const hits=ray.intersectObjects([...surfaces,...buildings],false).filter(h=>h.object.visible&&h.distance>.5&&h.distance<450)
+  let pt=hits[0]?.point
+  if(!pt){
+   const g=new V()
+   if(ray.ray.intersectPlane(groundPlane,g)&&g.distanceTo(camera.position)<450)pt=g
+  }
+  if(!pt){toast('准星未瞄准有效落点');return}
+  teleportTo({x:pt.x,y:pt.y+.2,z:pt.z,label:'准星落点'})
+  toast('已瞬移至准星位置')
+ }
+ cheatPanel=createCheatPanel({
+  getState:()=>({pos:walking?focus:camera.position,yaw,light:night,season,paused,quality:getQuality?.()||'medium',riding:ride,autoFps,sensitivity}),
+  actions:{
+   onOpen:()=>{unlock();keys={};releasePad();stick.onpointercancel();$('cheatBtn')?.classList.add('active');syncCenterDot()},
+   onClose:()=>{$('cheatBtn')?.classList.remove('active');syncCenterDot();if(walking&&!isOverlayOpen()&&matchMedia('(pointer:fine)').matches)lockView('keyboard')},
+   setFly:on=>{cheatFly=!!on;if(cheatFly){if(interact.sitState.isSitting())interact.sitState.standUp({silent:true});if(walking){landing=null;jumpY=jumpVy=0;focus.y=Math.max(focus.y,(surface(focus.x,focus.z)??focus.y)+.35)}}else if(walking&&!air&&focus.y>(surface(focus.x,focus.z)??0)+.8)beginLanding();skills()},
+   setNoclip:on=>{noclip=!!on},
+   setSpeedMul:v=>{speedMul=clamp(Number(v)||1,1,5)},
+   setJumpMul:v=>{jumpMul=clamp(Number(v)||1,1,4)},
+   setLowGravity:on=>{lowGravity=!!on},
+   setAutoFps:on=>{autoFps=!!on;if(!autoFps)applyResScale(0)},
+   setFpsHud:on=>{fpsHud=!!on;lastHudAt=0},
+   setSensitivity:v=>{sensitivity=clamp(Number(v)||1,.3,2.5)},
+   onResetCheats:()=>{cheatFly=noclip=lowGravity=fpsHud=false;speedMul=jumpMul=sensitivity=1;autoFps=true;applyResScale(0);skills()},
+   toggleBike:()=>{if(!walking)visit(current,true,null,false);if(role===2)switchRole(0);$('ride').click();cheatPanel.syncUI()},
+   laugh:()=>{if(!walking)visit(current,true,null,false);if(role!==2)switchRole(2);$('laugh').click();cheatPanel.syncUI()},
+   blinkCrosshair,teleportTo,
+   setLight:i=>{clockCtrl.seek([430,960,1140][i]??430);cheatPanel.syncUI()},
+   setSeason:s=>{season=s;applySeason();cheatPanel.syncUI()},
+   setSnow:v=>{if(season!=='winter'){season='winter';applySeason()}snowSlider.value=String(v);applySnow();snowSlider.onchange();cheatPanel.syncUI()},
+   togglePause:()=>{paused=!paused;audio.setPaused(paused);toast(paused?'暂停动态':'恢复动态');cheatPanel.syncUI()},
+   unlockAllPassport:()=>{for(const lm of passport.getLandmarks())passport.stamp(lm.id,true);syncPassportBadge()},
+   unlockAllShards:()=>{
+    try{
+     const prev=JSON.parse(localStorage.getItem('linchuan-games-v1')||'{}')
+     localStorage.setItem('linchuan-games-v1',JSON.stringify({...prev,shards:minigames.shards.map(s=>s.id)}))
+     localStorage.setItem('linchuan-shards-complete','1');localStorage.setItem('campus.goldenFrame','1')
+    }catch{}
+    photo?.setGoldenUnlocked?.(true)
+   },
+   addCanteenMoney:amt=>{venues.courtsInfo.canteen.topUp(Number(amt)||999)},
+   setQuality:applyQualityTier,
+  },
+  toast,audio,
+ })
+ if($('cheatBtn'))$('cheatBtn').onclick=()=>cheatPanel.toggle()
+ const hubSpots={
+  room315Podium:{name:'高三（15）班 · 蜜蜂王讲台',x:29.6,y:7.2,z:155.1,yaw:-1.16,tilt:-.02,spotId:'TEACH_W2'},
+  room315Door:{name:'高三（15）班门牌',x:31.75,y:7.2,z:158.7,yaw:.68,tilt:-.08,spotId:'TEACH_W2'},
+  room302:{name:'高三（9）班 302',x:14.2,y:7.2,z:151.2,yaw:0,tilt:-.05,spotId:'TEACH_W2'},
+  northCourt:{name:'北篮球场',x:-187.75,y:0,z:-60.25,yaw:0,spotId:'B_N'},
+  southCourt:{name:'南篮球场',x:-85,y:0,z:242.25,yaw:0,spotId:'B_S'},
+  gym:{name:'风雨操场 · 羽毛球',x:-89,y:.1,z:11,yaw:pi+.24,spotId:'GYM'},
+  track:{name:'400m 田径场',x:-100,y:0,z:199,yaw:0,spotId:'TRACK'},
+  southGate:{name:'南门迟到冲刺起点',x:103.75,y:0,z:297,yaw:0,spotId:'GATE'},
+  soccer:{name:'田径场足球点球点',x:-99.75,y:.08,z:98.2,yaw:0,tilt:-.05,spotId:'TRACK'},
+  parkour:{name:'校园3D栏杆跑酷',x:-129.0,y:.05,z:166.0,yaw:-pi/2,spotId:'TRACK'},
+  hall:{name:'若士楼报告厅',x:172,y:3.4,z:263,yaw:.87,spotId:'HALL'},
+  canteen:{name:'食堂一层',x:1,y:.5,z:9,yaw:0,spotId:'CANTEEN'},
+  flag:{name:'升旗台广场',x:105,y:0,z:79,yaw:0,tilt:-.18,spotId:'FLAG'},
+  wanganshi:{name:'王安石雕塑与四贤碑',x:105,y:0,z:254,yaw:0,tilt:-.06,spotId:'STATUE'},
+  honorBoard:{name:'南门高考光荣榜',x:84.5,y:0,z:298,yaw:0,tilt:-.04,spotId:'GATE'},
+  northLake:{name:'北湖锦鲤亭',x:-60,y:.55,z:-26,yaw:.64,spotId:'LAKE'},
+  southBridge:{name:'南湖折桥',x:-10,y:.15,z:297,yaw:.55,spotId:'POND'},
+  stand:{name:'田径场看台',x:-146,y:0,z:131,yaw:-pi/2,spotId:'STAND'},
+  messageBoard:{name:'毕业留言板',x:96.8,y:0,z:295.9,yaw:0,tilt:.06,spotId:'GARDEN'},
+  infoRoof:{name:'信息大楼天台',x:108,y:22,z:-8,yaw:.35,tilt:.22,spotId:'INFO',fly:true},
+  bikeShed:{name:'南门单车棚',x:80,y:0,z:278,yaw:0,spotId:'GATE'},
+ }
+ const handleHubTeleport=(tp,label)=>{
+  if(!tp)return
+  unlock();keys={};releasePad();stick.onpointercancel()
+  const target=typeof tp==='string'?hubSpots[tp]:tp
+  if(!target)return
+  const px=Array.isArray(target.pos)?target.pos[0]:Number(target.x)
+  const py=Array.isArray(target.pos)?target.pos[1]:(Number.isFinite(target.y)?target.y:undefined)
+  const pz=Array.isArray(target.pos)?target.pos[2]:Number(target.z)
+  if(Number.isFinite(px)&&Number.isFinite(pz)){
+   teleportTo({x:px,y:py,z:pz,yaw:target.yaw,spotId:target.spotId,fly:!!target.fly})
+   if(Number.isFinite(target.tilt))tilt=target.tilt
+  }
+  toast(`已传送至 ${label||target.name||'目标地点'}`)
+ }
+ const handleHubStartGame=gid=>{
+  unlock();keys={};releasePad();stick.onpointercancel()
+  const hoops=venues?.courtsInfo?.hoops||[]
+  const northHoop=hoops.find(h=>h.court==='B_N')||hoops[0]
+  const southHoop=hoops.find(h=>h.court==='B_S')||hoops[0]
+  if(gid==='basketball-n'){handleHubTeleport(hubSpots.northCourt,'北篮球场');minigames.startBasketball?.(northHoop)}
+  else if(gid==='basketball-s'){handleHubTeleport(hubSpots.southCourt,'南篮球场');minigames.startBasketball?.(southHoop)}
+  else if(gid==='badminton'){handleHubTeleport(hubSpots.gym,'风雨操场');minigames.startBadminton?.()}
+  else if(gid==='track400'){handleHubTeleport(hubSpots.track,'400m田径场');minigames.startRace?.('track400')}
+  else if(gid==='gateRush'){handleHubTeleport(hubSpots.southGate,'南门冲刺起点');minigames.startRace?.('gateRush')}
+  else if(gid==='penalty'){handleHubTeleport(hubSpots.soccer,'足球点球点');minigames.startPenalty?.()}
+  else if(gid==='parkour'){handleHubTeleport(hubSpots.parkour,'3D栏杆跑酷');minigames.startParkour?.()}
+  else if(gid==='quiz'){handleHubTeleport(hubSpots.room315Podium,'蜜蜂王讲台');minigames.startQuiz?.()}
+ }
+ hub=createActivityHub({
+  profile,toast,audio,spots:hubSpots,
+  shards:MEMORY_SHARDS.map(s=>({...s,get collected(){try{const raw=JSON.parse(localStorage.getItem('linchuan-games-v1')||'{}');return Array.isArray(raw.shards)&&raw.shards.includes(s.id)}catch{return false}}})),
+  osmanthusSpots:realism?.osmanthus?.spots||[],
+  photoQuests:PHOTO_QUESTS.map(q=>({...q,spot:q.tp})),
+  dishes:CANTEEN_DISHES,
+  onTeleport:handleHubTeleport,
+  onStartGame:handleHubStartGame,
+  onTriggerFirework:()=>{if(!walking)visit(current,true,null,false);player.triggerFirework?.()},
+  onOpenChange:open=>{$('hubBtn')?.classList.toggle('active',open);syncCenterDot();syncRoleActions();if(open){unlock();keys={};releasePad();stick.onpointercancel()}},
+ })
+ if($('hubBtn'))$('hubBtn').onclick=()=>{if(!hub.isOpen())setToolsMore(false);hub.toggle()}
  function syncOrientUI(){
   const on=forceLand||(isCoarse()&&innerWidth>innerHeight)
   $('rotate').classList.toggle('active',on)
@@ -1228,6 +1866,11 @@ async function start(){
  document.addEventListener('webkitfullscreenchange',onFsChange)
  syncOrientUI()
  window.onkeydown=e=>{
+  if(e.code==='Tab'){
+   e.preventDefault()
+   if(!e.repeat&&!document.querySelector('dialog[open]')&&!photo?.isOpen())cheatPanel.toggle()
+   return
+  }
   if(e.key==='Alt'){
    if(document.pointerLockElement===canvas||freeLook){e.preventDefault();unlock()}
    return
@@ -1237,50 +1880,135 @@ async function start(){
   if(picker.open){
    if(digit>=0){
     const choice=choices[digit]
-    choice.checked=true;choice.focus()
+    choice.checked=true;choice.focus();syncStyleRow()
+   }else if(e.code==='Enter'){
+    submitRole(e)
    }
    return
   }
-  if(document.querySelector('dialog[open]')){
-   if(e.code==='KeyM'&&e.target.tagName!=='INPUT')$('atlas').close()
+  if(photo?.isOpen()){
+   if(e.code==='KeyK'&&!e.repeat){e.preventDefault();photo.capture()}
    return
   }
+  if(document.querySelector('dialog[open]')){
+   if(e.code==='KeyM'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA')$('atlas').close()
+   return
+  }
+  if(e.code==='Escape'){
+   if(hub?.isOpen()){e.preventDefault();hub.close();return}
+   if(minigames.getActive?.()==='quiz'){e.preventDefault();minigames.stopGame(true);return}
+   if(cheatPanel?.isOpen()){e.preventDefault();cheatPanel.close();return}
+  }
+  if(e.target.matches?.('input,textarea,select'))return
   if(walking){
-   if(e.code==='Escape')unlock()
-   if(digit>=0){if(!e.repeat)switchRole(digit);return}
-   if(e.code==='KeyE'&&besideBoard()&&!e.repeat){e.preventDefault();$('boardPrompt').click();return}
-   if(e.code==='KeyE'&&!air&&primary302&&!e.repeat){e.preventDefault();interact302(primary302);return}
-   const id={KeyV:'viewMode',KeyC:'front',KeyX:'ride',KeyL:'laugh',Space:role===2?'soar':'jump'}[e.code]
-   if(id){e.preventDefault();if(!e.repeat)$(id).click();return}
+   if(minigames.handleKeyDown(e))return
+   if(e.code==='Escape'){unlock();return}
+   if(e.code==='KeyF'||e.code==='KeyE'){
+    if(!e.repeat){
+     if(!(air||cheatFly)&&primary315){e.preventDefault();interactActiveRoom(primary315);return}
+     if(!(air||cheatFly)&&primary302){e.preventDefault();interact302(primary302);return}
+     if(interact.handleKeyDown(e))return
+    }
+    if(e.code==='KeyF')return
+   }
+   if(e.code==='KeyV'){e.preventDefault();if(!e.repeat)$('viewMode').click();return}
+   if(e.code==='Space'){
+    e.preventDefault()
+    if(cheatFly||air){keys.Space=true;return}
+    if(!e.repeat)$('jump').click()
+    return
+   }
+   if((cheatFly||air)&&(e.code==='ControlLeft'||e.code==='ControlRight')){e.preventDefault();keys[e.code]=true;return}
+   if(/^(Key[JUGCXLRBT]|Digit[123])$/.test(e.code))return
   }
   keys[e.code]=true
   if(e.repeat)return
-  const actions={KeyT:()=>$('fold').click(),KeyF:()=>$(walking?'fly':'walk').click(),KeyM:()=>$('mini').click(),KeyR:()=>go(current),KeyK:()=>$('photo').click(),
-   KeyH:()=>{releasePad();$('ui').hidden=!$('ui').hidden},KeyP:()=>{paused=!paused;toast(paused?'暂停动态':'恢复动态')},
-   KeyB:()=>{for(let m of new Set(buildings.map(o=>o.material)))m.wireframe=!m.wireframe},Escape:()=>{stop();$('ui').hidden=false}}
+  const actions={
+   KeyM:()=>$('mini').click(),
+   KeyK:()=>e.shiftKey?photo.capture():(unlock(),stop(),photo.open()),
+   KeyH:()=>{releasePad();$('ui').hidden=!$('ui').hidden;syncCenterDot()},
+   KeyP:()=>{paused=!paused;audio.setPaused(paused);toast(paused?'暂停动态':'恢复动态')},
+   Escape:()=>{stop();$('ui').hidden=false;syncCenterDot()},
+  }
+  if(!walking)actions.KeyT=()=>$('fold').click()
   actions[e.code]?.()
  }
  window.onkeyup=e=>keys[e.code]=false
- window.onblur=()=>{releasePad();pendingYaw=pendingTilt=0;keys={};pointers.clear();unlock();stick.onpointercancel()}
+ window.onblur=()=>{releasePad();mouseDrag=null;keys={};pointers.clear();unlock();stick.onpointercancel()}
  const params=new URLSearchParams(location.search)
  visit(byId[params.get('spot')]?params.get('spot'):'ALL',params.has('walk'),null,false)
- let last=performance.now(),prevDraw=0,markerKey=''
+ let last=performance.now(),prevDraw=0,prevStamp=0,markerKey='',lastInteractTxt='',lastActiveGame=null
+ let roomBarOpen=false,lastRoomBarKey=''
+ const roomBarToggle=$('roomBarToggle')
+ function syncRoomBarToggle(){
+  if(!roomBarToggle)return
+  const ui=$('ui'),bar=$('roomBar')
+  const barVisible=!!(bar&&!bar.hidden&&!ui.hidden&&!ui.classList.contains('in-game')&&!isOverlayOpen())
+  const inRoom=ui.classList.contains('in-302')||ui.classList.contains('in-315')
+  const narrow=viewW()<=850||isCoarse()||isSimLand()
+  const shouldCollapse=barVisible&&narrow&&inRoom
+  if(!shouldCollapse&&roomBarOpen)roomBarOpen=false
+  const key=`${shouldCollapse}|${inRoom}|${roomBarOpen}`
+  if(key===lastRoomBarKey)return
+  lastRoomBarKey=key
+  ui.classList.toggle('roombar-collapsible',shouldCollapse)
+  ui.classList.toggle('roombar-open',shouldCollapse&&roomBarOpen)
+  roomBarToggle.hidden=!shouldCollapse
+  roomBarToggle.setAttribute('aria-expanded',String(roomBarOpen))
+  roomBarToggle.textContent=(inRoom?'教室控制':'互动菜单')+(roomBarOpen?' ▴':' ▾')
+ }
+ if(roomBarToggle)roomBarToggle.onclick=()=>{roomBarOpen=!roomBarOpen;syncRoomBarToggle()}
  const lastView=new T.Matrix4()
  function loop(t){
-  const dt=clamp((t-last)/1000,0,.08);last=t
-  if(picker.open||$('alumni').open){requestAnimationFrame(loop);return}
-  update(dt,t)
-  $('boardPrompt').hidden=!besideBoard()
+  const rawDt=clamp((t-last)/1000,.004,.25),dt=Math.min(rawDt,.08);last=t
+  if(picker.open||$('alumni').open){syncCenterDot();requestAnimationFrame(loop);return}
+  update(dt,t,rawDt)
   update302UI()
-  if(pendingYaw||pendingTilt||t-prevDraw>42||!prevDraw){
+  const activeGame=minigames.getActive?.()||null
+  if(activeGame!==lastActiveGame){lastActiveGame=activeGame;hints()}
+  const movingInput=!!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||Math.hypot(joy[0],joy[1])>.15)
+  const iState=interact.update({pos:walking?focus:camera.position,walking,air:air||cheatFly,moving:movingInput,uiHidden:$('ui').hidden})
+  syncRoomBarToggle()
+  const mInt=$('mInteract')
+  if(mInt){
+   let txt=''
+   if(walking&&!$('ui').hidden&&!isOverlayOpen()){
+    if(!(air||cheatFly)&&primary315){
+     const u=rm315UI.find(x=>x.item.id===primary315)
+     txt=u?u.item.label():'互动'
+    }else if(!(air||cheatFly)&&primary302){
+     const u=rm302UI.find(x=>x.item.id===primary302)
+     txt=u?u.item.label():'互动'
+    }else txt=iState?.promptText||interact.getPromptText?.()||''
+   }
+   if(txt!==lastInteractTxt){
+    lastInteractTxt=txt;mInt.hidden=!txt
+    if(txt)mInt.textContent=txt.length<=7?txt:txt.slice(0,7)
+   }
+  }
+  syncCenterDot();syncRoleActions()
+  bubbles.update(camera,dt,{width:viewW(),height:viewH(),hidden:$('ui').hidden})
+  if(walking&&t-prevStamp>350){
+   prevStamp=t
+   if(passport.checkProximity(focus.x,focus.z,current))syncPassportBadge()
+  }
+  if(t-prevDraw>=70||!prevDraw){
    const key=[current,walking,labels,!!transition,viewW(),viewH(),isSimLand(),$('ui').hidden].join('|')
    if(key!==markerKey||!lastView.equals(camera.matrixWorld)){
-    tag();chartDraw(false);markerKey=key;lastView.copy(camera.matrixWorld)
+    if(labels){tag();tagsVisible=true}
+    else if(tagsVisible){for(const {b} of marks)b.style.display='none';tagsVisible=false}
+    chartDraw(false);markerKey=key;lastView.copy(camera.matrixWorld)
    }
    prevDraw=t
   }
   requestAnimationFrame(loop)
  }
+ Object.defineProperty(window,'__lcDebug',{configurable:true,get:()=>({
+  role,laugh,jumpY,activeGame:minigames.getActive?.()||null,
+  inRoom315:!!rm315?.inRoom?.(focus),inRoom302:!!rm302?.inRoom?.(focus),
+  credits:profile.getState().credits,equipped:{...profile.getState().equipped},
+  walking,pos:{x:+focus.x.toFixed(2),y:+focus.y.toFixed(2),z:+focus.z.toFixed(2)},
+ })})
  loop(last);$('load').remove()
  if(window.__campusUrl&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
  if(params.has('map'))$('search').click()

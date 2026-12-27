@@ -51,10 +51,9 @@ python -m http.server 8080 --directory ../docs
 
 打开 http://localhost:8080/ 预览。网页使用 Supabase 共享留言，**本地运行网页版也会连接配置中的数据库**。自行部署请先在自己的 Supabase 项目按文件名顺序运行 [迁移脚本](supabase/migrations)，已运行过的脚本请跳过，再把 outdoor/public-api.json 换成自己的 REST 函数地址（/rest/v1/rpc/linchuan_board）和可发布密钥。不要把管理密钥放入网页。访客可读取、新增和删除本浏览器的留言，维护者可在 Supabase 后台管理不当内容。
 
-原始模型压缩在 docs/campus.bin。要生成离线单文件，先在 outdoor 目录执行以下命令。直接打开离线 HTML 时，留言仅保存在当前浏览器。
+预打包的 LCP3 模型已存放在 `docs/campus.bin`，`npm run build` 会直接复用它，无需手动解压为 `Linchuan_outdoor.glb`。在 `outdoor` 目录执行以下命令即可生成离线单文件（直接打开离线 HTML 时，留言仅保存在当前浏览器）：
 
 ```sh
-node -e "const fs=require('node:fs');fs.writeFileSync('../build/outdoor/Linchuan_outdoor.glb',require('node:zlib').gunzipSync(fs.readFileSync('../docs/campus.bin')))"
 npm run build
 ```
 

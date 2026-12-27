@@ -3,7 +3,10 @@ import * as T from 'three'
 export function alumniBoard(scene){
  const $=id=>document.getElementById(id)
  const dialog=$('alumni'),form=$('letter'),fields=form.elements
- const offline=location.protocol==='file:',storage='linchuan-alumni-v1'
+ const offline=!/^https?:$/.test(location.protocol),storage='linchuan-alumni-v1'
+ const memStore={}
+ const getStore=k=>{try{return localStorage.getItem(k)}catch{return memStore[k]??null}}
+ const setStore=(k,v)=>{memStore[k]=String(v);try{localStorage.setItem(k,v)}catch{}}
  const boards=[96.8,111.2]
  const c=document.createElement('canvas')
  c.width=1024;c.height=430
@@ -78,10 +81,10 @@ export function alumniBoard(scene){
   return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')
  }
  function local(){
-  const rows=JSON.parse(localStorage.getItem(storage)||'[]')
+  const rows=JSON.parse(getStore(storage)||'[]')
   if(rows.some(r=>!r.id)){
    for(const row of rows)row.id||=randomToken()
-   localStorage.setItem(storage,JSON.stringify(rows))
+   setStore(storage,JSON.stringify(rows))
   }
   return rows
  }
@@ -97,28 +100,55 @@ export function alumniBoard(scene){
     if(i<0)throw Error()
     rows.splice(i,1)
    }else return rows.slice(data.offset,data.offset+21).map(row=>({...row,mine:true}))
-   localStorage.setItem(storage,JSON.stringify(rows))
+   setStore(storage,JSON.stringify(rows))
    return
   }
   const key=storage+'-owner'
-  if(!localStorage.getItem(key))localStorage.setItem(key,randomToken())
+  if(!getStore(key))setStore(key,randomToken())
   const cloud=typeof campusApi!=='undefined'
   const headers={'Content-Type':'application/json'}
   if(cloud)headers.apikey=campusApi.key
   const res=await fetch(cloud?campusApi.url:'/api/messages',{
    method:'POST',headers,signal:AbortSignal.timeout(15000),cache:'no-store',
-   body:JSON.stringify({p_token:localStorage.getItem(key),p_action:action,p_data:data})
+   body:JSON.stringify({p_token:getStore(key),p_action:action,p_data:data})
   })
   if(res.status===409)throw Error('limit')
   if(!res.ok)throw Error()
   return res.json()
  }
  const reading=$('reading'),list=$('messages'),actions=$('letters').querySelector('footer')
+ const filters=$('letterFilters'),filterYear=$('filterYear'),filterQuery=$('filterQuery'),letterCount=$('letterCount')
+ if(filterYear&&filterYear.options.length<=1){
+  for(let i=10;i<=27;i++){
+   const opt=document.createElement('option')
+   opt.value=String(i);opt.textContent=i+'届'
+   filterYear.append(opt)
+  }
+ }
+ let loaded=[],baseStatus=''
  function showList(){
   reading.hidden=true
+  if(filters)filters.hidden=false
   list.hidden=actions.hidden=false
   $('alumniTitle').textContent=mine?'我的留言':'毕业留言墙'
  }
+ function renderFiltered(){
+  const fy=filterYear?.value||'',fq=(filterQuery?.value||'').trim().toLowerCase()
+  const matched=loaded.filter(item=>{
+   if(fy&&String(item.year)!==fy)return false
+   if(!fq)return true
+   return [item.year+'届',item.group,item.teacher,item.author||'匿名',item.message].join(' ').toLowerCase().includes(fq)
+  })
+  list.replaceChildren()
+  matched.forEach(append)
+  if(letterCount){
+   letterCount.textContent=!loaded.length?'':(fy||fq)?`筛选 ${matched.length} / ${loaded.length} 条`:`共 ${loaded.length} 条`
+  }
+  if(loaded.length&&!matched.length)$('letterStatus').textContent='没有符合筛选条件的留言'
+  else $('letterStatus').textContent=baseStatus
+ }
+ if(filterYear)filterYear.onchange=renderFiltered
+ if(filterQuery)filterQuery.oninput=renderFiltered
  function append(item){
   const envelope=document.createElement('button')
   envelope.className='envelope'
@@ -133,6 +163,7 @@ export function alumniBoard(scene){
     const el=document.createElement(tag);el.textContent=text;article.append(el)
    }
    $('alumniTitle').textContent=label.textContent
+   if(filters)filters.hidden=true
    list.hidden=actions.hidden=true
    reading.hidden=false
    const remove=$('deleteLetter')
@@ -156,6 +187,10 @@ export function alumniBoard(scene){
  async function browse(more=false){
   if(!more){
    showList()
+   if(filterYear)filterYear.value=''
+   if(filterQuery)filterQuery.value=''
+   if(letterCount)letterCount.textContent=''
+   loaded=[];baseStatus=''
    $('switchLetters').textContent=mine?'全部留言':'我的留言'
    show('letters',mine?'我的留言':'毕业留言墙');offset=0;list.replaceChildren();list.scrollTop=0
   }
@@ -165,10 +200,11 @@ export function alumniBoard(scene){
   try{
    const rows=await request(mine?'mine':'list',{offset})
    if(token!==revision)return
-   rows.slice(0,20).forEach(append)
+   loaded.push(...rows.slice(0,20))
    offset+=Math.min(20,rows.length)
    $('older').hidden=rows.length<=20
-   $('letterStatus').textContent=mine?'本浏览器已保留 '+offset+' 条，最多 3 条。':offset?'':'还没有留言，来写第一封吧。'
+   baseStatus=mine?'本浏览器已保留 '+offset+' 条，最多 3 条。':offset?'':'还没有留言，来写第一封吧。'
+   renderFiltered()
   }catch{
    if(token===revision){
     $('older').hidden=false
@@ -180,8 +216,8 @@ export function alumniBoard(scene){
  $('mine').onclick=()=>{mine=true;browse()}
  $('switchLetters').onclick=()=>{mine=!mine;browse()}
  $('older').onclick=()=>browse(true)
- form.onsubmit=async e=>{
-  e.preventDefault()
+ const submitLetter=async e=>{
+  e?.preventDefault?.()
   const entry={year}
   for(const key of ['group','teacher','author','message']){
    const input=fields[key]
@@ -201,6 +237,8 @@ export function alumniBoard(scene){
    if(token===revision)$('letterStatus').textContent=error.message==='limit'?'已满 3 条。请在「我的留言」中打开并删除一封旧信，再提交。':'未能确认保存，请检查留言墙后再试。'
   }finally{$('publish').disabled=false}
  }
+ form.onsubmit=submitLetter
+ $('publish').onclick=submitLetter
  return {
   update(clock,player){
    const phase=clock/2.6%1
