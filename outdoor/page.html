@@ -84,7 +84,7 @@
 <button id="roomBarToggle" type="button" hidden aria-expanded="false" aria-controls="roomBar">互动菜单 ▾</button>
 <section id="roomBar" class="panel" aria-label="九班室内互动" hidden></section>
 <button id="mini" title="展开校园地图 M" aria-label="展开校园地图"><canvas width="360" height="360" id="radar"></canvas><span id="north">N</span></button>
-<div id="stick"><div></div></div><button id="mSprint" type="button" aria-pressed="false" title="冲刺奔跑" aria-label="冲刺奔跑">冲刺</button>
+<div id="stick"><div></div></div>
 <div id="mobileActions" aria-label="快捷动作"><button id="mInteract" type="button" hidden>互动</button><button id="mFlyUp" type="button" hidden aria-label="上升">↑</button><button id="mFlyDown" type="button" hidden aria-label="下降">↓</button><button id="mLaugh" type="button" hidden aria-label="大笑">大笑</button><button id="mRide" type="button" hidden aria-label="骑自行车">骑行</button><button id="mSoar" type="button" hidden aria-label="飞行">飞行</button><button id="mView" type="button" aria-label="切换视角">视角</button><button id="mJump" type="button" aria-label="跳跃">跳</button></div>
 <div id="tip"></div>
 <dialog id="atlas" aria-labelledby="atlasTitle">
@@ -103,7 +103,7 @@
 </dialog>
 <dialog id="guide" aria-labelledby="guideTitle"><button class="close" data-icon="x" aria-label="关闭漫游指南"></button><h2 id="guideTitle">漫游指南</h2>
 <p><b>电脑端操控</b>　WASD 移动，Shift 奔跑/极速飞行，空格 跳跃（自由飞行时上升，Ctrl 下降），V 切换第一/第三人称，F 通用互动，鼠标直控视角。按 Tab 呼出/收起作弊菜单并切换鼠标光标显示，按 Esc 或 Alt 释放鼠标；若浏览器不支持指针锁定可左键拖拽旋转视角。</p>
-<p><b>移动端操控</b>　左侧虚拟摇杆控制移动（推至外圈或点「冲刺」进入奔跑），滑动屏幕空白区域旋转 360° 视角（双指缩放）；右侧提供跳跃键、切换人称键及靠近设施自动浮现的互动键（飞行时自动出现升降键）。点击顶部作弊按钮随时直开作弊菜单。</p>
+<p><b>移动端操控</b>　左侧虚拟摇杆控制移动，推至外圈自动冲刺奔跑（无需冲刺键）；支持多指同时触控（边走边跳、边走边互动或转动视角），滑动屏幕空白区域旋转 360° 视角（双指缩放）。右侧为贴边放大的动作按钮区（跳跃、切换人称、骑行/飞行/大笑及靠近设施自动浮现的互动键，飞行时自动出现升降键）。点击顶部作弊按钮随时直开作弊菜单。</p>
 <p><b>作弊菜单</b>　按 Tab 或点击右上角作弊图标打开：支持全角色自由飞行、穿墙、移速/跳跃倍率、低重力、骑车/大笑、地标与天台传送、准星指哪传哪、5 个坐标锚点、昼夜四季与实时 FPS 监视器。</p>
 <p><b>俯瞰</b>　WASD 平移，Q 下降 / E 上升，Shift 加速，滚轮缩放，双击地面落地或点选地标。M 找楼，K 明信片拍照，H 隐藏界面，P 暂停动态。</p>
 <p><b>场馆与互动</b>　在校园地图选择「可进入」，可直达九班（三教 302）、阶梯教室（若士楼）、风雨操场或食堂一层。三教 302 支持入座听课与自定义黑板寄语/高考倒计时；阶梯教室可切换幕布主题、控灯与登台；食堂可刷虚拟校园卡点餐；旗台可举行升旗仪式；南北篮球场、400m 田径场、南门→三教迟到冲刺与风雨操场羽毛球支持小游戏，校园各处还藏有 12 枚「一中记忆碎片」。</p>

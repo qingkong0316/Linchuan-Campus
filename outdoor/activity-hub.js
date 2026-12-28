@@ -13,7 +13,7 @@ const GAMES = [
 ]
 
 const SPOT_CARDS = [
-  { id: 'room302', icon: '🏫', name: '高三（9）班 302', desc: '熟悉的三教窗边座位、讲台与粉丝黑板' },
+  { id: 'room302', icon: '🏫', name: '高三（9）班 302', desc: '三教3F东2熟悉窗边座位、讲台与粉丝黑板' },
   { id: 'hall', icon: '🎭', name: '若士楼阶梯教室', desc: '宏伟报告厅，重温校级讲座与文艺汇演' },
   { id: 'canteen', icon: '🍜', name: '临川风味食堂', desc: '品尝瓦罐汤、临川牛杂粉等 8 道经典美食' },
   { id: 'flag', icon: '🚩', name: '升旗台广场', desc: '周一晨会与国歌声回荡的中心大道' },
@@ -251,7 +251,7 @@ export function createActivityHub({
           </div>
         </div>
         <div class="lch-meta">
-          <span class="lch-tag gold">特色打卡教室</span>
+          <span class="lch-tag gold">三教3F · 东3特色教室</span>
           <span class="lch-tag">摸一摸蜜蜂王触发鼓励彩蛋</span>
         </div>
         <div class="lch-actions">

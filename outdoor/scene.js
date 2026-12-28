@@ -8,6 +8,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
 import {decodeLCP3,isLCP3} from './model-codec.js'
 import {campusStudents} from './avatar.js'
 import {buildClassrooms} from './classrooms.js'
+import {buildRestrooms} from './restrooms.js'
 import {buildHall} from './hall.js'
 import {buildSurroundings} from './surroundings.js'
 import {applyFinishDepth} from './finish-depth.js'
@@ -1017,6 +1018,7 @@ export async function makeScene(canvas,onStage){
  const forest=buildForest(plan.tree_list)
  onStage?.('classrooms');await yieldFrame()
  const classrooms=buildClassrooms(scene,plan.classrooms,pillars)
+ const restrooms=buildRestrooms(scene,plan)
  onStage?.('hall');await yieldFrame()
  const hall=buildHall(scene,plan.hallRails)
  onStage?.('realism');await yieldFrame()
@@ -1284,7 +1286,7 @@ export async function makeScene(canvas,onStage){
  const dynamicHooks=new Set()
  const registerDynamicHook=fn=>{dynamicHooks.add(fn);return ()=>dynamicHooks.delete(fn)}
  light(0)
- return {wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats,getLightState,registerDynamicHook,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,realism,light,draw(t,walking=false,dt=.016,player=null){
+ return {wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats,getLightState,registerDynamicHook,scene,camera,renderer,buildings,surfaces,pillars,classrooms,restrooms,hall,realism,light,draw(t,walking=false,dt=.016,player=null){
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
    const near=walking?.06:Math.max(.12,camera.position.y*.034)
@@ -1305,7 +1307,7 @@ export async function makeScene(canvas,onStage){
    camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    updateWater()
-   time.value=t;sky.position.copy(camera.position);students(t,player);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);realism.update(t,dt,camera.position,evening.value,seasonName)
+   time.value=t;sky.position.copy(camera.position);students(t,player);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);restrooms.update(camera,frustum);hall.update(t,camera);realism.update(t,dt,camera.position,evening.value,seasonName)
    dynamicHooks.forEach(fn=>fn(t,dt,walking,player))
    renderFrame()
  }}

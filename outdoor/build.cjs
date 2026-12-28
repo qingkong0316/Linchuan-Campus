@@ -90,7 +90,6 @@ if(pages){
   '/sw.js',
   '  Cache-Control: public, max-age=0, must-revalidate',
   '/campus.bin',
-  '  Cache-Control: public, max-age=31536000, immutable',
   '  Access-Control-Allow-Origin: *',
   '/*.js',
   '  Cache-Control: public, max-age=31536000, immutable',

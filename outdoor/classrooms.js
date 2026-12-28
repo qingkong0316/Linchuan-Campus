@@ -362,7 +362,7 @@ function makePlaqueAtlas(){
  const x=c.getContext('2d')
  const cols=6,cw=512/cols,ch=512/cols
  x.textAlign='center';x.textBaseline='middle';x.font='bold 34px sans-serif'
- for(let f=1;f<=6;f++)for(let r=1;r<=5;r++){
+ for(let f=1;f<=6;f++)for(let r=1;r<=6;r++){
   const ox=(r-1)*cw,oy=(f-1)*ch
   x.fillStyle='#1d4b3b';x.fillRect(ox+4,oy+14,cw-8,ch-28)
   x.strokeStyle='#dce2de';x.lineWidth=2.5;x.strokeRect(ox+6,oy+16,cw-12,ch-32)
@@ -790,15 +790,16 @@ export function buildClassrooms(scene,rooms){
   const bBox=new T.Box3()
   const slope=bk.startsWith('TEACH_W')?1.5/86.5:0
   const winGroup=new T.Group(),mid=new T.Group()
-  const boards=[],banners=[],bbLamps=[],speakers=[],switches=[],ctrlBoxes=[],cards=[],honors=[],rods=[],nCurtains=[],sCurtains=[],leds=[],sWins=[],nWins=[],transoms=[]
+  const boards=[],banners=[],bbLamps=[],speakers=[],switches=[],ctrlBoxes=[],cards=[],honors=[],rods=[],nCurtains=[],sCurtains=[],leds=[],sWins=[],sWinsNarrow=[],nWins=[],transoms=[]
   const byFloor=new Map()
 
   for(const rm of list){
    const [,floor,idx,x0,x1,ysIn,ynIn,zf,doorFrontX,ysFront,hasNorthWin]=rm
    const baseY=floor===1?.30:zf
    const zS=-ysIn,zN=-ynIn,zMid=(zS+zN)/2,roomD=zS-zN,roomW=x1-x0
-   const is302=(bk==='TEACH_W2'&&floor===3&&idx===2)
-   const is315=(bk==='TEACH_W2'&&floor===3&&idx===3)
+   const is315=(bk==='TEACH_W2'&&floor===3&&idx===4)
+   const is302=(bk==='TEACH_W2'&&floor===3&&idx===5)
+   const isNarrow=roomW<10.6
    const isSpecial=is302||is315
    bBox.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
    roomCenters.push({x:(x0+x1)/2,y:baseY+2.45,z:zMid,x0,x1,zN,zS,baseY,is302,is315})
@@ -863,20 +864,23 @@ export function buildClassrooms(scene,rooms){
 
    // North exterior windows + curtain rods + curtains.
    const doorBackX=x0+(x1-doorFrontX)
-   const cw=2.85,cMidX=(doorBackX+doorFrontX)/2
+   const cw=Math.min(2.85,(doorFrontX-doorBackX)*.44),cMidX=(doorBackX+doorFrontX)/2
+   const sWinW=isNarrow?2.15:2.85,sWinOff=isNarrow?1.22:cw*.58
+   const sCurtOff=isNarrow?1.02:1.44,sRodScale=isNarrow?2.45/3.30:1
+   const sCurtCloseOff=isNarrow?.51:.72,sCurtCloseSx=isNarrow?2.25:3.20
    if(hasNorthWin){
     for(const wf of [.20,.50,.80]){
      const wx=x0+roomW*wf
      nWins.push([wx,zf+1.92,zN-.22])
-     rods.push([wx,baseY+2.94,zN+.07,0])
+     rods.push([wx,baseY+2.94,zN+.07,0,1])
      if(!isSpecial)nCurtains.push([wx-1.40,baseY+1.88,zN+.10],[wx+1.40,baseY+1.88,zN+.10])
     }
    }
-   for(const sWx of [cMidX-cw*.58,cMidX+cw*.58]){
+   for(const sWx of [cMidX-sWinOff,cMidX+sWinOff]){
     const wz=-(ysFront+slope*(sWx-doorFrontX))+.03
-    sWins.push([sWx,zf+1.925,wz])
-    rods.push([sWx,baseY+2.92,wz-.11,slope])
-    if(!isSpecial)sCurtains.push([sWx-1.44,baseY+1.90,wz-.14],[sWx+1.44,baseY+1.90,wz-.14])
+    ;(isNarrow?sWinsNarrow:sWins).push([sWx,zf+1.925,wz])
+    rods.push([sWx,baseY+2.92,wz-.11,slope,sRodScale])
+    if(!isSpecial)sCurtains.push([sWx-sCurtOff,baseY+1.90,wz-.14],[sWx+sCurtOff,baseY+1.90,wz-.14])
    }
    for(const dX of [doorBackX,doorFrontX]){
     const dz=-(ysFront+slope*(dX-doorFrontX))+.01
@@ -909,8 +913,9 @@ export function buildClassrooms(scene,rooms){
     const backDoorPivot=makeDoorLeaf(doorBackX-.62,zDoorBack,1,'backDoor')
 
     // Wall switch panel mounted on the interior south wall to the LEFT of the front door (when entering, facing -Z).
+    const swOffX=isNarrow?.82:1.03
     const swGroup=new T.Group()
-    swGroup.position.set(doorFrontX-1.03,baseY+1.32,zDoorFront-.24)
+    swGroup.position.set(doorFrontX-swOffX,baseY+1.32,zDoorFront-.24)
     swGroup.rotation.y=slope
     const swPlate=new T.Mesh(new T.BoxGeometry(.36,.18,.04),new T.MeshLambertMaterial({map:makeSwitchLabelTex()}))
     swGroup.add(swPlate)
@@ -958,16 +963,16 @@ export function buildClassrooms(scene,rooms){
      }
     }
     const sunbeamGeos=[]
-    for(const sWx of [cMidX-cw*.58,cMidX+cw*.58]){
+    for(const sWx of [cMidX-sWinOff,cMidX+sWinOff]){
      const wz=-(ysFront+slope*(sWx-doorFrontX))+.03-.14
-     const L=new T.Mesh(curtain302WingG,southCurtainMat);L.position.set(sWx-1.44,baseY+1.90,wz);L.rotation.y=Math.PI
-     const R=new T.Mesh(curtain302WingG,southCurtainMat);R.position.set(sWx+1.44,baseY+1.90,wz);R.rotation.y=Math.PI
+     const L=new T.Mesh(curtain302WingG,southCurtainMat);L.position.set(sWx-sCurtOff,baseY+1.90,wz);L.rotation.y=Math.PI
+     const R=new T.Mesh(curtain302WingG,southCurtainMat);R.position.set(sWx+sCurtOff,baseY+1.90,wz);R.rotation.y=Math.PI
      tag302(L,'curtain');tag302(R,'curtain');g302.add(L,R)
-     curWings.push({m:L,cx:sWx,side:-1,openOff:1.44,z:wz,ry:Math.PI,slope})
-     curWings.push({m:R,cx:sWx,side:1,openOff:1.44,z:wz,ry:Math.PI,slope})
+     curWings.push({m:L,cx:sWx,side:-1,openOff:sCurtOff,closeOff:sCurtCloseOff,closeSx:sCurtCloseSx,z:wz,ry:Math.PI,slope})
+     curWings.push({m:R,cx:sWx,side:1,openOff:sCurtOff,closeOff:sCurtCloseOff,closeSx:sCurtCloseSx,z:wz,ry:Math.PI,slope})
      // Volumetric sunbeam shaft slanting inward from south window toward classroom desks.
      for(const [dx,dz,rx,ry] of [[0,-1.65,-.66,slope],[-.28,-2.15,-.56,slope+.22]]){
-      const sg=new T.PlaneGeometry(2.35,4.10)
+      const sg=new T.PlaneGeometry(isNarrow?1.95:2.35,4.10)
       sg.rotateX(rx);sg.rotateY(ry);sg.translate(sWx+dx,baseY+1.35,wz+dz)
       sunbeamGeos.push(sg)
      }
@@ -1054,8 +1059,8 @@ export function buildClassrooms(scene,rooms){
      {id:'ac',name:'空调',anchor:new T.Vector3(x1-.78,baseY+1.18,zN+.48),getState:()=>st.ac,label:()=>st.ac?'关闭空调':'开启空调'},
      {id:'frontDoor',name:'前门',anchor:new T.Vector3(doorFrontX,baseY+1.35,zDoorFront+.08),getState:()=>st.frontDoor,label:()=>st.frontDoor?'关前门':'开前门'},
      {id:'backDoor',name:'后门',anchor:new T.Vector3(doorBackX,baseY+1.35,zDoorBack+.08),getState:()=>st.backDoor,label:()=>st.backDoor?'关后门':'开后门'},
-     {id:'light',name:'灯光',anchor:new T.Vector3(doorFrontX-1.18,baseY+1.52,zDoorFront-.28),getState:()=>st.light,label:()=>st.light?'关灯':'开灯'},
-     {id:'fan',name:'吊扇',anchor:new T.Vector3(doorFrontX-.86,baseY+1.52,zDoorFront-.28),getState:()=>st.fan,label:()=>st.fan?'关吊扇':'开吊扇'},
+     {id:'light',name:'灯光',anchor:new T.Vector3(doorFrontX-swOffX-.15,baseY+1.52,zDoorFront-.28),getState:()=>st.light,label:()=>st.light?'关灯':'开灯'},
+     {id:'fan',name:'吊扇',anchor:new T.Vector3(doorFrontX-swOffX+.17,baseY+1.52,zDoorFront-.28),getState:()=>st.fan,label:()=>st.fan?'关吊扇':'开吊扇'},
      {id:'curtain',name:'窗帘',anchor:new T.Vector3(x0+roomW*.50,baseY+1.85,zN+.18),getState:()=>st.curtain,label:()=>st.curtain?'拉开窗帘':'拉上窗帘'},
      {id:'board',name:'黑板',anchor:new T.Vector3(fx-.25,baseY+1.85,boardZ-1.45),getState:()=>st.board,label:()=>st.board?'合上黑板':'拉开黑板'},
      {id:'screen',name:'多媒体',anchor:new T.Vector3(fx-.20,baseY+1.85,boardZ),getState:()=>st.screen>0,label:()=>st.screen===0?'打开屏幕':st.screen===1?'切换课件':'关闭屏幕'},
@@ -1193,8 +1198,9 @@ export function buildClassrooms(scene,rooms){
     const frontDoorPivot=makeDoorLeaf(doorFrontX+.62,zDoorFront,-1,'frontDoor')
     const backDoorPivot=makeDoorLeaf(doorBackX-.62,zDoorBack,1,'backDoor')
 
+    const swOffX=isNarrow?.82:1.03
     const swGroup=new T.Group()
-    swGroup.position.set(doorFrontX-1.03,baseY+1.32,zDoorFront-.24)
+    swGroup.position.set(doorFrontX-swOffX,baseY+1.32,zDoorFront-.24)
     swGroup.rotation.y=slope
     const swPlate=new T.Mesh(new T.BoxGeometry(.36,.18,.04),new T.MeshLambertMaterial({map:makeSwitchLabelTex()}))
     swGroup.add(swPlate)
@@ -1233,12 +1239,12 @@ export function buildClassrooms(scene,rooms){
       curWings.push({m:L,cx:wx,side:-1,openOff:1.40},{m:R,cx:wx,side:1,openOff:1.40})
      }
     }
-    for(const sWx of [cMidX-cw*.58,cMidX+cw*.58]){
+    for(const sWx of [cMidX-sWinOff,cMidX+sWinOff]){
      const wz=-(ysFront+slope*(sWx-doorFrontX))+.03-.14
-     const L=new T.Mesh(curtain302WingG,southCurtainMat);L.position.set(sWx-1.44,baseY+1.90,wz);L.rotation.y=Math.PI
-     const R=new T.Mesh(curtain302WingG,southCurtainMat);R.position.set(sWx+1.44,baseY+1.90,wz);R.rotation.y=Math.PI
+     const L=new T.Mesh(curtain302WingG,southCurtainMat);L.position.set(sWx-sCurtOff,baseY+1.90,wz);L.rotation.y=Math.PI
+     const R=new T.Mesh(curtain302WingG,southCurtainMat);R.position.set(sWx+sCurtOff,baseY+1.90,wz);R.rotation.y=Math.PI
      tag315(L,'curtain');tag315(R,'curtain');g315.add(L,R)
-     curWings.push({m:L,cx:sWx,side:-1,openOff:1.44},{m:R,cx:sWx,side:1,openOff:1.44})
+     curWings.push({m:L,cx:sWx,side:-1,openOff:sCurtOff,closeOff:sCurtCloseOff,closeSx:sCurtCloseSx},{m:R,cx:sWx,side:1,openOff:sCurtOff,closeOff:sCurtCloseOff,closeSx:sCurtCloseSx})
     }
     // Seamless 4.80m × 1.80m east-wall chalkboard (1024×384 exact 1:1 pixel aspect, facing -X)
     const beeBoardZ=boardZ-.40,beeBoardY=baseY+1.82
@@ -1297,8 +1303,8 @@ export function buildClassrooms(scene,rooms){
      {id:'chalk',name:'励志黑板',anchor:new T.Vector3(fx-.25,beeBoardY,beeBoardZ),getState:()=>true,label:()=>'查看蜜蜂王寄语'},
      {id:'frontDoor',name:'前门',anchor:new T.Vector3(doorFrontX,baseY+1.35,zDoorFront+.08),getState:()=>st.frontDoor,label:()=>st.frontDoor?'关前门':'开前门'},
      {id:'backDoor',name:'后门',anchor:new T.Vector3(doorBackX,baseY+1.35,zDoorBack+.08),getState:()=>st.backDoor,label:()=>st.backDoor?'关后门':'开后门'},
-     {id:'light',name:'灯光',anchor:new T.Vector3(doorFrontX-1.18,baseY+1.52,zDoorFront-.28),getState:()=>st.light,label:()=>st.light?'关灯':'开灯'},
-     {id:'fan',name:'吊扇',anchor:new T.Vector3(doorFrontX-.86,baseY+1.52,zDoorFront-.28),getState:()=>st.fan,label:()=>st.fan?'关吊扇':'开吊扇'},
+     {id:'light',name:'灯光',anchor:new T.Vector3(doorFrontX-swOffX-.15,baseY+1.52,zDoorFront-.28),getState:()=>st.light,label:()=>st.light?'关灯':'开灯'},
+     {id:'fan',name:'吊扇',anchor:new T.Vector3(doorFrontX-swOffX+.17,baseY+1.52,zDoorFront-.28),getState:()=>st.fan,label:()=>st.fan?'关吊扇':'开吊扇'},
      {id:'curtain',name:'窗帘',anchor:new T.Vector3(x0+roomW*.50,baseY+1.85,zN+.18),getState:()=>st.curtain,label:()=>st.curtain?'拉开窗帘':'拉上窗帘'},
     ]
     let lastBeeT=-1
@@ -1371,11 +1377,12 @@ export function buildClassrooms(scene,rooms){
 
    const podiumX=x1-1.82
    const availX=(podiumX-1.35)-(x0+1.55)
-   const rowPitchX=Math.min(1.36,availX/5)
-   const deskX0=x0+1.55+(availX-5*rowPitchX)/2
+   const rowCount=roomW<10.6?5:6
+   const rowPitchX=Math.min(1.36,availX/Math.max(1,rowCount-1))
+   const deskX0=x0+1.55+(availX-(rowCount-1)*rowPitchX)/2
 
-   const heroBlkIdx=Math.floor(blocks.length/2)
-   for(let row=0;row<6;row++){
+   const heroBlkIdx=Math.floor(blocks.length/2),heroRow=Math.min(3,rowCount-2)
+   for(let row=0;row<rowCount;row++){
     const dx=deskX0+row*rowPitchX
     for(let bi=0;bi<blocks.length;bi++){
      const blk=blocks[bi]
@@ -1391,7 +1398,7 @@ export function buildClassrooms(scene,rooms){
       const sx=dx-.44+jx
       fl.desks.push([dx,baseY,dz])
       fl.stools.push([sx,baseY,dz,jr])
-      if(is302&&room302&&row===3&&bi===heroBlkIdx&&j===Math.floor(blk.n/2)){
+      if(is302&&room302&&row===heroRow&&bi===heroBlkIdx&&j===Math.floor(blk.n/2)){
        room302.seatAnchor={
         pos:new T.Vector3(sx,baseY,dz),
         seatY:baseY+.44,
@@ -1400,7 +1407,7 @@ export function buildClassrooms(scene,rooms){
         label:'入座听课',
        }
       }
-      if(is315&&room315&&row===3&&bi===heroBlkIdx&&j===Math.floor(blk.n/2)){
+      if(is315&&room315&&row===heroRow&&bi===heroBlkIdx&&j===Math.floor(blk.n/2)){
        room315.seatAnchor={
         pos:new T.Vector3(sx,baseY,dz),
         seatY:baseY+.44,
@@ -1441,10 +1448,11 @@ export function buildClassrooms(scene,rooms){
   addInst(mid,cardG,darkMat,cards,(im,i,[x,y,z])=>put(im,i,x,y,z,Math.PI/2))
   addInst(mid,honorG,honorMat,honors,(im,i,[x,y,z])=>put(im,i,x,y,z,Math.PI/2))
   addInst(mid,honorRimG,goldMat,honors,(im,i,[x,y,z])=>put(im,i,x,y,z-.008,Math.PI/2))
-  addInst(mid,rodG,rodMat,rods,(im,i,[x,y,z,ry])=>put(im,i,x,y,z,ry))
+  addInst(mid,rodG,rodMat,rods,(im,i,[x,y,z,ry,sx=1])=>put(im,i,x,y,z,ry,sx,1,1))
   addInst(mid,curtainWingG,northCurtainMat,nCurtains,(im,i,[x,y,z])=>put(im,i,x,y,z))
   addInst(mid,curtainWingG,southCurtainMat,sCurtains,(im,i,[x,y,z])=>put(im,i,x,y,z,Math.PI))
   addInst(winGroup,new T.PlaneGeometry(2.85,1.95),winPaneMat,sWins,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
+  addInst(winGroup,new T.PlaneGeometry(2.15,1.95),winPaneMat,sWinsNarrow,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
   addInst(winGroup,new T.PlaneGeometry(2.60,2.00),winPaneMat,nWins,(im,i,[x,y,z])=>put(im,i,x,y,z,0))
   addInst(winGroup,new T.PlaneGeometry(1.20,.55),transomMat,transoms,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
 
@@ -1546,8 +1554,8 @@ export function buildClassrooms(scene,rooms){
     frontDoorPivot.rotation.y=rm302Ctx.slope-1.62*ph.frontDoor
     backDoorPivot.rotation.y=rm302Ctx.slope+1.62*ph.backDoor
     for(const w of curWings){
-     const sx=T.MathUtils.lerp(1.0,3.20,ph.curtain)
-     const off=T.MathUtils.lerp(w.openOff,.72,ph.curtain)
+     const sx=T.MathUtils.lerp(1.0,w.closeSx??3.20,ph.curtain)
+     const off=T.MathUtils.lerp(w.openOff,w.closeOff??.72,ph.curtain)
      w.m.position.x=w.cx+w.side*off
      w.m.scale.x=sx
     }
@@ -1573,8 +1581,8 @@ export function buildClassrooms(scene,rooms){
      frontDoorPivot.rotation.y=rm315Ctx.slope-1.62*ph.frontDoor
      backDoorPivot.rotation.y=rm315Ctx.slope+1.62*ph.backDoor
      for(const w of curWings){
-      w.m.position.x=w.cx+w.side*T.MathUtils.lerp(w.openOff,.72,ph.curtain)
-      w.m.scale.x=T.MathUtils.lerp(1.0,3.20,ph.curtain)
+      w.m.position.x=w.cx+w.side*T.MathUtils.lerp(w.openOff,w.closeOff??.72,ph.curtain)
+      w.m.scale.x=T.MathUtils.lerp(1.0,w.closeSx??3.20,ph.curtain)
      }
      fans315.forEach((fm,i)=>{fm.rotation.y=ph.fanAng+i})
      update315(t,dt,eye)

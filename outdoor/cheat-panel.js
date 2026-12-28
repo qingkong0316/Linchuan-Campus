@@ -30,8 +30,9 @@ const TELEPORT_GROUPS = [
  {
   title: '场馆地标',
   items: [
-   { label: '高三15班·蜜蜂王', x: 30.47, y: 7.2, z: 153.80, yaw: -1.28, spotId: 'TEACH_W2' },
-   { label: '九班·三教302', x: 14.2, y: 7.2, z: 151.2, spotId: 'TEACH_W2' },
+   { label: '高三15班·蜜蜂王', x: 23.0, y: 7.2, z: 154.0, yaw: -1.16, spotId: 'TEACH_W2' },
+   { label: '九班·三教302', x: 31.4, y: 7.2, z: 151.2, spotId: 'TEACH_W2' },
+   { label: '三教3楼卫生间', x: -15.0, y: 7.2, z: 152.0, yaw: 1.57, spotId: 'TEACH_W2' },
    { label: '若士楼报告厅', x: 172, y: 3.4, z: 263, spotId: 'HALL' },
    { label: '食堂一层', x: 1, y: 0.5, z: 9, spotId: 'CANTEEN' },
    { label: '南门留言板', x: 104, y: 0, z: 297, spotId: 'GATE' },

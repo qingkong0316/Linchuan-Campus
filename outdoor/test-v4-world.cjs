@@ -103,7 +103,7 @@ async function auditLayout(page, label, { allowCenter = false } = {}) {
       'header', 'nav #mode', 'nav #tools', '#schedule', '#mini', '#tip',
       '#roomBar', '#roomBarToggle', '#roleActions', '#place', '#controls',
       '#boardPrompt', '#lcGameHud', '#lcGameDock', '#lcShardCard',
-      '#stick', '#mSprint', '#mobileActions', '#toolsMoreMenu',
+      '#stick', '#mobileActions', '#toolsMoreMenu',
     ]
     const visible = el => {
       if (!el || el.hidden) return false
@@ -195,8 +195,8 @@ async function test1Room315(browser, baseUrl) {
   await page.keyboard.up('KeyW')
   const wallEnd = await page.evaluate(() => window.__lcDebug.pos)
   console.log('[r315] east-wall walk check:', JSON.stringify(wallStart), '->', JSON.stringify(wallEnd))
-  assert(wallEnd.x < 33.4, `Player must not clip past Room 315 east wall x=33.4 (got ${wallEnd.x})`)
-  assert(wallEnd.z > 144.26 && wallEnd.z < 157.94, `Player must stay inside Room 315 z bounds (got ${wallEnd.z})`)
+  assert(wallEnd.x < 26.6, `Player must not clip past Room 315 east wall x=26.47 (got ${wallEnd.x})`)
+  assert(wallEnd.z > 144.26 && wallEnd.z < 158.2, `Player must stay inside Room 315 z bounds (got ${wallEnd.z})`)
   assert.equal(errors.length, 0, 'Test 1 errors: ' + errors.join('; '))
   await ctx.close()
 }

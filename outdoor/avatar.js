@@ -780,7 +780,7 @@ function baby(root,girl,view){
   for(let i=-1;i<=1;i++)oval(hand,paw,-s*(.059-.007*i*i),.022*i,-.014,.046,.013,.017).rotation.z=s*(.18-.082*i)
   oval(hand,paw,-s*.038,.045,-.005,.037,.013,.017).rotation.z=-s*.26
   const leg=add(rig,undefined,s*.152,.43,0)
-  const calf=profile(leg,gold,[[-.38,0],[-.344,.032],[-.275,.054],[-.146,.092],[-.022,.100],[.045,.074],[.105,0]],.93)
+  const calf=profile(leg,gold,[[-.38,0],[-.344,.032],[-.275,.054],[-.146,.092],[-.022,.100],[.075,.082],[.135,.060],[.165,0]],.93)
   const tones=[],{position:vertices,normal}=calf.geometry.attributes
   for(let i=0;i<vertices.count;i++){
    const y=vertices.getY(i)
@@ -804,10 +804,11 @@ function baby(root,girl,view){
    const sit=extra&&!flight?(extra.sit||0):0
    const emote=extra&&!flight&&!ha?extra.emote:null
    eye.scale.y=1-.93*Math.pow(Math.max(0,Math.cos(1.78*t)),180)
+   const hipY=.43+(body.position.y-.39)-Math.max(0,(body.scale.y-1)*.04)
    const swing=s*Math.sin(phase)*amount*(1-sit),lift=Math.max(0,s*Math.cos(phase))*amount*(1-sit)
    leg.rotation.x=(.58+.16*run)*swing
    leg.rotation.z=0
-   leg.position.y=.43+(body.position.y-.39)+(.042+.028*run)*lift-.14*(1-Math.cos(leg.rotation.x))
+   let legY=hipY+(.042+.028*run)*lift-.14*(1-Math.cos(leg.rotation.x))
    foot.rotation.x=-(.74+.14*run)*leg.rotation.x-(.20+.08*run)*lift
    if(sit>.001){
     leg.rotation.x=T.MathUtils.lerp(leg.rotation.x,-1.18,sit)
@@ -816,7 +817,7 @@ function baby(root,girl,view){
    if(step){
     const p=step(s)
     leg.rotation.x=Math.asin(T.MathUtils.clamp(p.forward/.379,-1,1))
-    leg.position.y=.042+p.y+.379*Math.cos(leg.rotation.x)
+    legY=.042+p.y+.379*Math.cos(leg.rotation.x)+(hipY-.43)
     foot.rotation.x=-leg.rotation.x
    }
    if(flight){
@@ -827,9 +828,10 @@ function baby(root,girl,view){
     const flyX=-.76-.22*sp+.18*kick-.12*rise
     leg.rotation.x=h*T.MathUtils.lerp(hoverX,flyX,glide)
     leg.rotation.z=s*h*(.09+.05*Math.cos(phase)-.04*glide)
-    leg.position.y=.43+h*(.025+.025*kick)
+    legY=hipY+h*(.025+.025*kick)
     foot.rotation.x=-h*(.58+.16*glide+.12*s*Math.sin(phase*1.65))
    }
+   leg.position.y=T.MathUtils.clamp(legY,hipY-.038,hipY+.065)
    const elbow=new V(s*.297,.399,-.132),wrist=hand.position
    wrist.set(s*.151,.307,-.319)
    hand.rotation.set(0,-s*.28,0)
@@ -1478,7 +1480,7 @@ export function makePlayer(scene,wardrobe=[],initialStyle){
       y=T.MathUtils.lerp(a,b,T.MathUtils.smoothstep(u,b>a?0:.4,b>a?.6:1))
       y+=Math.sin(pi*u)*amount*(id===2?.105:.15)
      }else y=steps.height(forward,side)
-     return {forward:forward/scale,y:(y-root.position.y)/scale}
+     return {forward:forward/scale,y:T.MathUtils.clamp((y-(root.position.y-.08))/scale,-.10,.14)}
     }
     step.lean=T.MathUtils.clamp(steps.rise*.55,-.06,.16)*amount
    }

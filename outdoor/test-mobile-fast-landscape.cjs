@@ -43,7 +43,7 @@ function boxOverlap(a, b) {
 
 async function checkHud(page, label, checkMini = true) {
  return page.evaluate(({ checkMini, label }) => {
-  const sels = ['#ui header.panel', '#ui #mode', '#ui #tools', '#schedule', '#stick', '#mSprint', '#mJump', '#mView', '#mRide', '#mSoar', '#mLaugh', '#mInteract']
+  const sels = ['#ui header.panel', '#ui #mode', '#ui #tools', '#schedule', '#stick', '#mJump', '#mView', '#mRide', '#mSoar', '#mLaugh', '#mInteract']
   if (checkMini) sels.push('#mini')
   const vis = sels.map(s => {
    const el = document.querySelector(s)

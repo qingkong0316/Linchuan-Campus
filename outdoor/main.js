@@ -81,7 +81,7 @@ async function start(){
    if(loadText)loadText.textContent='正在加载南门红榜与双湖锦鲤…'
   }
  }
- const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,realism,light,draw,wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats}]=await Promise.all([
+ const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,restrooms,hall,realism,light,draw,wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
@@ -119,6 +119,7 @@ async function start(){
  const jumpBuf=createJumpBuffer()
  if(venues?.getObstacles)collision.addObstacles(venues.getObstacles().map(o=>({...o,prefix:'venues'})))
  if(realism?.getObstacles)collision.addObstacles(realism.getObstacles().map(o=>({...o,prefix:'realism'})))
+ if(restrooms?.getObstacles)collision.addObstacles(restrooms.getObstacles().map(o=>({...o,prefix:'restroom'})))
  function surfaceAt(x,z,curY,tread=false){
   const colY=collision.surfaceAt(x,z,curY,tread)
   if(colY!==null)return colY
@@ -163,7 +164,7 @@ async function start(){
  let current='ALL',walking=false,tour=false,paused=matchMedia('(prefers-reduced-motion)').matches,labels=false,night=0
  let eyeOffset=null,tagsVisible=false,cheatPanel=null,hub=null
  let cheatFly=false,noclip=false,speedMul=1,jumpMul=1,lowGravity=false,autoFps=true,fpsHud=false,sensitivity=1
- let mobileSprint=false,stickSprint=false
+ let stickSprint=false
  let yaw=.43,tilt=.72,dist=550,focus=new V(),clock=0,travel=0,stepGoal=null,transition,keys={},joy=[0,0]
  const player=makePlayer(scene,wardrobe),roles=['boy','girl','baby']
  player.setCosmetics?.(profile.getState().equipped)
@@ -388,7 +389,7 @@ async function start(){
  }
  function syncMobileActions(){
   const flying=cheatFly||air
-  const mv=$('mView'),mj=$('mJump'),mu=$('mFlyUp'),md=$('mFlyDown'),ms=$('mSprint')
+  const mv=$('mView'),mj=$('mJump'),mu=$('mFlyUp'),md=$('mFlyDown')
   const mr=$('mRide'),mso=$('mSoar'),ml=$('mLaugh')
   if(mv){mv.textContent=firstPerson?'3人称':'1人称';mv.classList.toggle('active',firstPerson)}
   if(mj){mj.textContent='跳';mj.classList.toggle('active',jumpVy>0||jumpY>0)}
@@ -398,7 +399,6 @@ async function start(){
   if(mr){mr.hidden=!(walking&&role!==2);mr.textContent=ride?'下车':'骑行';mr.classList.toggle('active',ride)}
   if(mso){mso.hidden=!(walking&&role===2);mso.textContent=landing?'降落中':air?'降落':'飞行';mso.classList.toggle('active',air)}
   if(ml){ml.hidden=!(walking&&role===2);ml.classList.toggle('active',laugh>0)}
-  if(ms){ms.classList.toggle('active',mobileSprint);ms.setAttribute('aria-pressed',String(mobileSprint))}
  }
  function hints(){
   if(walking){
@@ -500,26 +500,29 @@ async function start(){
  }
  bindHoldBtn('mFlyUp','FlyUp')
  bindHoldBtn('mFlyDown','FlyDown')
- if($('mSprint'))$('mSprint').onclick=()=>{
-  mobileSprint=!mobileSprint
-  $('stick')?.classList.toggle('sprinting',mobileSprint||stickSprint)
-  syncMobileActions()
+ const bindTapBtn=(id,fn)=>{
+  const btn=$(id);if(!btn)return
+  btn.oncontextmenu=e=>e.preventDefault()
+  let lastPtr=0
+  btn.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();e.stopPropagation();lastPtr=performance.now();btn.classList.add('pressing');fn(e);syncMobileActions()}
+  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=()=>{btn.classList.remove('pressing');syncMobileActions()}
+  btn.onclick=e=>{if(performance.now()-lastPtr<450)return;fn(e);syncMobileActions()}
  }
- if($('mView'))$('mView').onclick=()=>$('viewMode').click()
- if($('mRide'))$('mRide').onclick=()=>$('ride').click()
- if($('mSoar'))$('mSoar').onclick=()=>$('soar').click()
- if($('mLaugh'))$('mLaugh').onclick=()=>$('laugh').click()
- if($('mJump'))$('mJump').onclick=()=>{
+ bindTapBtn('mView',()=>$('viewMode').click())
+ bindTapBtn('mRide',()=>$('ride').click())
+ bindTapBtn('mSoar',()=>$('soar').click())
+ bindTapBtn('mLaugh',()=>$('laugh').click())
+ bindTapBtn('mJump',()=>{
   if(!walking)return
   if(cheatFly||air){focus.y=clamp(focus.y+1.4,0,120);return}
   $('jump').click()
- }
- if($('mInteract'))$('mInteract').onclick=()=>{
+ })
+ bindTapBtn('mInteract',()=>{
   if(!walking)return
   if(!(air||cheatFly)&&primary315){interactActiveRoom(primary315);return}
   if(!(air||cheatFly)&&primary302){interact302(primary302);return}
   interact.triggerPrimary()
- }
+ })
  let forceLand=(()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<=520&&localStorage.getItem('lc-orient')!=='portrait'}catch{return false}})(),pseudoFull=false
  const isCoarse=()=>matchMedia('(pointer:coarse)').matches
  const vpW=()=>Math.round(window.visualViewport?.width||innerWidth)
@@ -579,8 +582,12 @@ async function start(){
    cheatPanel?.updateHud({fps:emaFps,frameMs:emaFrameMs,calls:perf.calls,tris:perf.triangles,pos:walking?focus:camera.position,quality:getQuality?.()||'medium',resScale})
   }
  }
- resize();window.onresize=()=>{
-  stick.onpointercancel()
+ resize();let lastResizeW=viewW(),lastResizeH=viewH()
+ window.onresize=()=>{
+  const nw=viewW(),nh=viewH()
+  if(Math.abs(nw-lastResizeW)>40||Math.abs(nh-lastResizeH)>40){
+   lastResizeW=nw;lastResizeH=nh;stick.onpointercancel()
+  }
   const fit=!walking&&!eyeOffset&&current==='ALL'&&dist===Math.max(648,594/camera.aspect)
   resize();syncOrientUI();if(fit)dist=Math.max(648,594/camera.aspect)
  }
@@ -598,7 +605,7 @@ async function start(){
   eyeOffset=null;bodyOffset=0
   const fromDist=walking?chase*range:dist
   flight.lift=flight.rise=flight.speed=flight.bank=0
-  if(!foot){interact.sitState.standUp({silent:true});if(minigames.isActive())minigames.stopGame(true);mobileSprint=false;unlock()}
+  if(!foot){interact.sitState.standUp({silent:true});if(minigames.isActive())minigames.stopGame(true);unlock()}
   else if(interact.sitState.isSitting())interact.sitState.standUp({silent:true})
   current=id;walking=foot;stepGoal=null;keys={}
   followDistance=Infinity
@@ -645,35 +652,54 @@ async function start(){
    if(!(air||cheatFly)){const h=surfaceAt(focus.x,focus.z,focus.y);if(h!==null)focus.y=h}
    return true
   }
-  const flying=air||cheatFly
-  let n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.22)),moved=false
-  for(let i=0;i<n;i++)for(let [x,z] of [[dx/n,0],[0,dz/n]]){
-   if(!x&&!z)continue
-   if(flying){
-    const u=clamp(focus.x+x,-273,273),v=clamp(focus.z+z,-163,373)
-    const gMin=(surface(u,v)??0)+.15
-    if(!hitsAir(u,focus.y,v)){focus.x=u;focus.z=v;moved=true;continue}
-    for(const dy of [.22,.45,.72,1.0,-.22,-.45]){
-     const ny=focus.y+dy
-     if(ny>=gMin&&!hitsAir(u,ny,v)&&(dy<=0||!hitsAir(focus.x,ny,focus.z))){
-      const stepY=Math.sign(dy)*Math.min(Math.abs(dy),.22)
-      if(!hitsAir(focus.x,focus.y+stepY,focus.z))focus.y+=stepY
-      if(!hitsAir(u,focus.y,v)){focus.x=u;focus.z=v}
-      moved=true;break
-     }
-    }
-    continue
-   }
-   const nx=focus.x+x,nz=focus.z+z
-   const stepRes=collision.canCrossHorizontal(focus.x,focus.z,nx,nz,focus.y+jumpY,focus.y,{flying:false,noclip,radius:ride?.34:.28})
-   if(!stepRes.ok)continue
+  const flying=air||cheatFly,rad=ride?.34:.28
+  const tryStep=(sx,sz)=>{
+   const nx=focus.x+sx,nz=focus.z+sz
+   const stepRes=collision.canCrossHorizontal(focus.x,focus.z,nx,nz,focus.y+jumpY,focus.y,{flying:false,noclip,radius:rad})
+   if(!stepRes.ok)return false
    const prevY=focus.y
    focus.x=nx;focus.z=nz
    if(jumpY<=.02&&stepRes.targetY!==null){
     if(stepRes.targetY<prevY-.18){jumpY=prevY-stepRes.targetY;focus.y=stepRes.targetY;jumpVy=0}
     else focus.y=stepRes.targetY
    }
-   moved=true
+   return true
+  }
+  const slideC=Math.cos(.61),slideS=Math.sin(.61)
+  let n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.22)),moved=false
+  for(let i=0;i<n;i++){
+   if(flying){
+    for(let [x,z] of [[dx/n,0],[0,dz/n]]){
+     if(!x&&!z)continue
+     const u=clamp(focus.x+x,-273,273),v=clamp(focus.z+z,-163,373)
+     const gMin=(surface(u,v)??0)+.15
+     if(!hitsAir(u,focus.y,v)){focus.x=u;focus.z=v;moved=true;continue}
+     for(const dy of [.22,.45,.72,1.0,-.22,-.45]){
+      const ny=focus.y+dy
+      if(ny>=gMin&&!hitsAir(u,ny,v)&&(dy<=0||!hitsAir(focus.x,ny,focus.z))){
+       const stepY=Math.sign(dy)*Math.min(Math.abs(dy),.22)
+       if(!hitsAir(focus.x,focus.y+stepY,focus.z))focus.y+=stepY
+       if(!hitsAir(u,focus.y,v)){focus.x=u;focus.z=v}
+       moved=true;break
+      }
+     }
+    }
+    continue
+   }
+   const mx=dx/n,mz=dz/n
+   let stepMoved=false
+   if(mx&&tryStep(mx,0))stepMoved=true
+   if(mz&&tryStep(0,mz))stepMoved=true
+   if(!stepMoved){
+    const len=Math.hypot(mx,mz)
+    if(len>1e-5){
+     for(const sign of [1,-1]){
+      const rx=(mx*slideC-mz*sign*slideS)*.72,rz=(mx*sign*slideS+mz*slideC)*.72
+      if(tryStep(rx,rz)){stepMoved=true;break}
+     }
+    }
+   }
+   if(stepMoved)moved=true
   }
   return moved
  }
@@ -711,8 +737,8 @@ async function start(){
  }
  // The ground walk mask cannot represent overhead stairs or multiple floors.
  const boom=new T.Raycaster(),hits=[]
- function clearDistance(origin,offset,length){
-  return collision.getClearCameraDistance(origin,offset,length)
+ function clearDistance(origin,offset,length,rightVec=null,upVec=null){
+  return collision.getClearCameraDistance(origin,offset,length,rightVec,upVec)
  }
  let bodyOffset=0,stepDist=0,npcChatCooldown=0,wasSitting=false,lastSeatStand=null
  let photo=null
@@ -743,7 +769,7 @@ async function start(){
    travel+=dt;yaw+=dt*.091
    if(travel>8){travel=0;visit(path[(path.indexOf(current)+1)%path.length])}
   }
-  const fast=pressed('ShiftLeft')||keys.ShiftRight||mobileSprint||stickSprint
+  const fast=pressed('ShiftLeft')||keys.ShiftRight||stickSprint
   const forward=(+!!keys.KeyW)-(+!!keys.KeyS),right=(+!!keys.KeyD)-(+!!keys.KeyA)
   const up=tour?0:(+!!pressed('KeyE'))-(+!!pressed('KeyQ'))
   const flyUp=(+!!keys.Space)+(+!!held.has('FlyUp'))+(+!!pressed('KeyE'))
@@ -859,7 +885,7 @@ async function start(){
     // Smooth the pelvis and chase camera, never the collision position.
     const target=focus.y+(moving?.12:1)*(center-focus.y)
     bodyOffset=clamp(T.MathUtils.damp(bodyOffset+y-focus.y,target-focus.y,20,dt),-.12,.24)
-    if(Math.abs(center-focus.y)>.001||Math.abs(rise)>.025||Math.abs(bodyOffset)>.015||Math.abs(focus.y-y)>.025){
+    if(Math.abs(center-focus.y)>.04||Math.abs(rise)>.06){
      steps={rise,height:stepHeight}
     }
    }else bodyOffset=0
@@ -914,21 +940,24 @@ async function start(){
   }else{
    const offset=new V(0,0,1).applyQuaternion(camera.quaternion)
    const rightVec=new V(1,0,0).applyQuaternion(camera.quaternion)
+   const upVec=new V(0,1,0).applyQuaternion(camera.quaternion)
    const sprintCam=!!(walking&&fast&&!ride&&!isFlying&&!landing&&!laugh&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||Math.hypot(joy[0],joy[1])>.2))
    chase=T.MathUtils.damp(chase,role===2?(laugh?3.64:4.15+.72*flight.speed+(sprintCam?.45:0)):ride?5.6:4.85+(sprintCam?.45:0),11,dt)
    let length=chase*range*(viewH()<690&&viewH()>540?1.16:1)
    camera.position.y+=bodyOffset+jumpY*.55+(role===2?1.02:1.34)
    if(!front){
     const shoulder=typeof lockPose?.camOffsetX==='number'?lockPose.camOffsetX:.38
-    const clearRight=noclip?shoulder:clearDistance(camera.position,rightVec,shoulder)
+    const clearRight=noclip?shoulder:clearDistance(camera.position,rightVec,shoulder,null,upVec)
     camera.position.addScaledVector(rightVec,clearRight)
    }
-   length=noclip?length:clearDistance(camera.position,offset,length)
+   length=noclip?length:clearDistance(camera.position,offset,length,rightVec,upVec)
    // Retract immediately; ease back out after clearing the obstacle.
    followDistance=length<followDistance?length:T.MathUtils.damp(followDistance,length,8,dt)
-   player.root.visible=followDistance>1
+   player.root.visible=followDistance>=.65
    camera.position.addScaledVector(offset,followDistance)
   }
+  const wantNear=walking&&!firstPerson&&followDistance<1.05?.06:.15
+  if(camera.near!==wantNear){camera.near=wantNear;camera.updateProjectionMatrix()}
   if(transition){
    let p=clamp((t-transition.at)/transition.ms,0,1),q=p*p*(3-2*p)
    transition.radius=T.MathUtils.lerp(transition.fromDist,dist,q)
@@ -1088,20 +1117,28 @@ async function start(){
   lastTap=performance.now()
  }
  const stick=$('stick')
+ let stickPid=null
  stick.oncontextmenu=e=>e.preventDefault()
- stick.onpointerdown=e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
- stick.onpointermove=e=>{
-  if(!stick.hasPointerCapture(e.pointerId))return
-  let box=stick.getBoundingClientRect()
-  const [x,y]=toViewDelta(e.clientX-(box.left+box.width/2),e.clientY-(box.top+box.height/2))
-  const raw=Math.hypot(x,y),l=Math.max(32,raw)
-  joy=[x/l,y/l];stick.firstChild.style.transform='translate('+joy[0]*32+'px,'+joy[1]*32+'px)'
-  stickSprint=Math.min(1,raw/32)>.88
-  stick.classList.toggle('sprinting',stickSprint||mobileSprint)
+ stick.onpointerdown=e=>{
+  if(stickPid!==null)return
+  e.preventDefault();stickPid=e.pointerId
+  try{stick.setPointerCapture(e.pointerId)}catch{}
+  stick.onpointermove(e)
  }
- stick.onpointerup=stick.onpointercancel=()=>{
-  joy=[0,0];stickSprint=false;stick.firstChild.style.transform='none'
-  stick.classList.toggle('sprinting',mobileSprint)
+ stick.onpointermove=e=>{
+  if(e.pointerId!==stickPid)return
+  let box=stick.getBoundingClientRect()
+  const joyTravel=Math.max(32,Math.round(box.width*.34))
+  const [x,y]=toViewDelta(e.clientX-(box.left+box.width/2),e.clientY-(box.top+box.height/2))
+  const raw=Math.hypot(x,y),l=Math.max(joyTravel,raw)
+  joy=[x/l,y/l];stick.firstChild.style.transform='translate('+joy[0]*joyTravel+'px,'+joy[1]*joyTravel+'px)'
+  stickSprint=Math.min(1,raw/joyTravel)>.78
+  stick.classList.toggle('sprinting',stickSprint)
+ }
+ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+  if(e&&e.pointerId!==undefined&&e.pointerId!==stickPid)return
+  stickPid=null;joy=[0,0];stickSprint=false;stick.firstChild.style.transform='none'
+  stick.classList.remove('sprinting')
  }
 
  const symbols=[
@@ -1205,7 +1242,7 @@ async function start(){
  }
  function go302(){
   stop();$('atlas').close()
-  const room=plan.classrooms.find(([id,floor,num])=>id==='TEACH_W2'&&floor===3&&num===2)
+  const room=plan.classrooms.find(([id,floor,num])=>id==='TEACH_W2'&&floor===3&&num===5)
   const x=room[8],z=1.65-room[9]
   visit(room[0],true,[x,z],false)
   focus.set(x,room[7],z);yaw=0;tilt=-.05;heading=0
@@ -1229,12 +1266,12 @@ async function start(){
   stop();$('atlas').close()
   if(!rm315){go302();return}
   if(spot==='door'){
-   visit('TEACH_W2',true,[31.75,158.7],false)
-   focus.set(31.75,7.2,158.7);yaw=heading=.68;tilt=-.08
+   visit('TEACH_W2',true,[25.22,160.15],false)
+   focus.set(25.22,7.2,160.15);yaw=heading=0;tilt=-.06
    toast('已到达高三（15）班门牌')
   }else{
-   visit('TEACH_W2',true,[29.6,155.1],false)
-   focus.set(29.6,7.2,155.1);yaw=heading=-1.16;tilt=-.02
+   visit('TEACH_W2',true,[23.0,154.0],false)
+   focus.set(23.0,7.2,154.0);yaw=heading=-1.16;tilt=-.02
    toast('已到达高三（15）班 · 蜜蜂王讲台')
   }
   skills()
@@ -1317,7 +1354,7 @@ async function start(){
  }
  const rm302=classrooms?.room302||null,rm302UI=[]
  const rm315=classrooms?.room315||null,rm315UI=[]
- let primary302=null,primary315=null,lastBeeCredit=0
+ let primary302=null,primary315=null,lastBeeCredit=-1e9
  function patBeeKing(){
   if(!rm315?.beeKing)return
   const quote=rm315.beeKing.pat()
@@ -1746,9 +1783,9 @@ async function start(){
  })
  if($('cheatBtn'))$('cheatBtn').onclick=()=>cheatPanel.toggle()
  const hubSpots={
-  room315Podium:{name:'高三（15）班 · 蜜蜂王讲台',x:29.6,y:7.2,z:155.1,yaw:-1.16,tilt:-.02,spotId:'TEACH_W2'},
-  room315Door:{name:'高三（15）班门牌',x:31.75,y:7.2,z:158.7,yaw:.68,tilt:-.08,spotId:'TEACH_W2'},
-  room302:{name:'高三（9）班 302',x:14.2,y:7.2,z:151.2,yaw:0,tilt:-.05,spotId:'TEACH_W2'},
+  room315Podium:{name:'高三（15）班 · 蜜蜂王讲台',x:23.0,y:7.2,z:154.0,yaw:-1.16,tilt:-.02,spotId:'TEACH_W2'},
+  room315Door:{name:'高三（15）班门牌',x:25.22,y:7.2,z:160.15,yaw:0,tilt:-.06,spotId:'TEACH_W2'},
+  room302:{name:'高三（9）班 302',x:31.4,y:7.2,z:151.2,yaw:0,tilt:-.05,spotId:'TEACH_W2'},
   northCourt:{name:'北篮球场',x:-187.75,y:0,z:-60.25,yaw:0,spotId:'B_N'},
   southCourt:{name:'南篮球场',x:-85,y:0,z:242.25,yaw:0,spotId:'B_S'},
   gym:{name:'风雨操场 · 羽毛球',x:-89,y:.1,z:11,yaw:pi+.24,spotId:'GYM'},

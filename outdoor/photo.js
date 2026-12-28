@@ -16,9 +16,9 @@ export const PHOTO_QUESTS = [
  {
   id: 'beeking', title: '与15班蜜蜂王合影', reward: 50, spotId: 'TEACH_W2',
   desc: '前往高三（15）班（3楼）与讲台蜜蜂王同框留念',
-  hint: '子固楼 3F · 315 班讲台前',
-  tp: { x: 28.92, y: 7.2, z: 154.70, yaw: -1.16, tilt: 0.02 },
-  match: ctx => { const p = questPos(ctx); return p.x >= 20.6 && p.x <= 33.4 && p.z >= 144 && p.z <= 158 && p.y >= 6.5 },
+  hint: '子固楼 3F · 东3 15班讲台前',
+  tp: { x: 23.0, y: 7.2, z: 154.0, yaw: -1.16, tilt: 0.02 },
+  match: ctx => { const p = questPos(ctx); return p.x >= 16.6 && p.x <= 26.5 && p.z >= 144 && p.z <= 158.5 && p.y >= 6.5 },
  },
  {
   id: 'lake-koi', title: '黄昏北湖锦鲤倒影', reward: 40, spotId: 'LAKE',
@@ -44,9 +44,9 @@ export const PHOTO_QUESTS = [
  {
   id: 'room302-sun', title: '九班窗边阳光', reward: 40, spotId: 'TEACH_W2',
   desc: '走进高三（9）班 302 教室，捕捉窗边的书桌与光影',
-  hint: '子固楼 3F · 302 班教室内',
-  tp: { x: 14.2, y: 7.2, z: 153.5, yaw: 0, tilt: 0.02 },
-  match: ctx => { const p = questPos(ctx); return p.x >= 7.8 && p.x <= 20.6 && p.z >= 144 && p.z <= 158 && p.y >= 6.5 },
+  hint: '子固楼 3F · 东2 302班教室内',
+  tp: { x: 31.4, y: 7.2, z: 153.5, yaw: 0, tilt: 0.02 },
+  match: ctx => { const p = questPos(ctx); return p.x >= 26.5 && p.x <= 36.3 && p.z >= 144 && p.z <= 158.5 && p.y >= 6.5 },
  },
  {
   id: 'track-night', title: '操场灯光运动场', reward: 45, spotId: 'TRACK',

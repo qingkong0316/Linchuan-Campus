@@ -122,7 +122,7 @@ h2{margin:0 0 18px}
 #ui #tip{bottom:auto;top:calc(var(--gap) + 65px)}
 #ui.in-game #tip{top:124px}
 #ui.in-game #roomBar,#ui.in-game #boardPrompt,#ui.in-game #roomBarToggle{display:none!important}
-#ui.in-lock-game #stick,#ui.in-lock-game #mSprint,#ui.in-lock-game #mobileActions{display:none!important}
+#ui.in-lock-game #stick,#ui.in-lock-game #mobileActions{display:none!important}
 #ui.in-game #controls{bottom:10px}
 #ui.in-game #hints>div:last-child{display:none}
 #ui #roomBar{bottom:calc(var(--gap) + 90px)}
@@ -374,8 +374,8 @@ h2{margin:0 0 18px}
  #ui #tools.more-open #toolsMoreMenu button{width:34px;height:34px}
  #ui #schedule{top:50px;padding:2px 3px}
  #ui #schedule button{height:26px;font-size:11.5px;padding:0 6px}
- #ui #stick{bottom:14px;left:calc(var(--edge) + 6px);width:82px;height:82px}
- #ui #stick div{width:32px;height:32px}
+ #ui #stick{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,var(--edge-l,10px));width:126px;height:126px}
+ #ui #stick div{width:52px;height:52px}
  #ui #controls,#ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge);bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 130px);transform:none;gap:5px}
  #pad,#skills{gap:5px}
  #ui #controls button{padding:0 10px;height:34px;font-size:12px;border-radius:18px;background:#0a233bb3;flex-shrink:0}
@@ -388,7 +388,7 @@ h2{margin:0 0 18px}
  #ui #roomBarToggle{left:auto;right:var(--edge);top:50px;bottom:auto;height:32px;padding:0 11px;font-size:11.5px}
  #ui.roombar-open #roomBar{top:86px;right:var(--edge);left:auto;width:216px;max-width:216px;height:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:4px;overflow:visible}
  #ui.roombar-open #roomBar button{height:32px;padding:0 6px;font-size:11px;flex-direction:row;justify-content:flex-start}
- #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(100vw - 360px));padding:6px 12px;font-size:11px}
+ #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(320px,calc(100vw - 368px));padding:6px 12px;font-size:11px}
  #ui.in-game #tip{display:none!important}
 }
 @media(pointer:coarse) and (orientation:landscape) and (max-width:740px),(max-height:460px) and (max-width:740px){
@@ -497,8 +497,8 @@ body.sim-landscape #ui:not(.walking) #mini,body.sim-landscape #ui.in-game #mini,
 body.sim-landscape #ui header b{font-size:15px;letter-spacing:1px}
 body.sim-landscape #ui #search{margin:0;width:auto;height:28px;padding:0 8px;font-size:12px}
 body.sim-landscape #ui #search svg{display:block;width:14px;height:14px}
-body.sim-landscape #ui #stick{bottom:14px;left:calc(var(--edge-l) + 6px);width:82px;height:82px}
-body.sim-landscape #ui #stick div{width:32px;height:32px}
+body.sim-landscape #ui #stick{bottom:10px;left:calc(var(--edge-l,10px));width:126px;height:126px}
+body.sim-landscape #ui #stick div{width:52px;height:52px}
 body.sim-landscape #ui #controls,body.sim-landscape #ui:not(.walking) #controls{flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;left:auto;right:var(--edge-r);bottom:12px;max-width:calc(var(--sim-w,100vh) - 130px);transform:none;gap:4px}
 body.sim-landscape #ui.walking #controls{display:none!important}
 body.sim-landscape #pad,body.sim-landscape #skills{gap:4px}
@@ -513,7 +513,7 @@ body.sim-landscape #ui #roomBar button svg{width:14px;height:14px}
 body.sim-landscape #ui #roomBarToggle{left:auto;right:var(--edge-r);top:50px;bottom:auto;height:32px;padding:0 11px;font-size:11.5px}
 body.sim-landscape #ui.roombar-open #roomBar{top:86px;right:var(--edge-r);left:auto;width:216px;max-width:216px;height:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:4px;overflow:visible}
 body.sim-landscape #ui.roombar-open #roomBar button{height:32px;padding:0 6px;font-size:11px;flex-direction:row;justify-content:flex-start}
-body.sim-landscape #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(var(--sim-w,100vh) - 360px));padding:6px 12px;font-size:11px}
+body.sim-landscape #ui #tip{display:block;top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(320px,calc(var(--sim-w,100vh) - 384px));padding:6px 12px;font-size:11px}
 body.sim-landscape #ui.in-game #tip{display:none!important}
 body.sim-landscape #ui #schedule{left:var(--edge-l);top:50px;padding:2px 3px}
 body.sim-landscape #ui #schedule button{height:26px;font-size:11.5px;padding:0 6px;gap:4px}
@@ -642,29 +642,27 @@ body.sim-landscape #chalkInput{height:64px;padding:6px 9px}
 #stick.sprinting{border-color:#5ef0c5;box-shadow:0 0 0 4px rgba(38,214,166,.34),0 0 18px rgba(38,214,166,.48)}
 
 /* 类原神移动端动作键区（默认桌面隐藏，移动端/触屏步行态启用） */
-#mSprint,#mobileActions{display:none}
+#mobileActions{display:none}
 #mobileActions [hidden]{display:none!important}
 @media(pointer:coarse) and (max-width:960px),(pointer:coarse) and (max-height:500px),(max-width:850px){
- #ui.walking #stick{display:grid;bottom:64px;left:14px;width:92px;height:92px;background:rgba(16,42,39,.34);border:2px solid rgba(255,255,255,.52);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
- #ui.walking #stick div{width:36px;height:36px;background:rgba(255,254,248,.92);box-shadow:0 2px 10px rgba(0,0,0,.32)}
- #ui.walking #mSprint{display:grid;place-items:center;position:fixed;left:114px;bottom:64px;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.55);color:#f3faf7;font:700 12px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 14px rgba(6,24,21,.36);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none;z-index:6}
- #ui.walking #mSprint.active,#ui.walking #mSprint[aria-pressed=true]{background:linear-gradient(135deg,#1ca17e,#126c56);border-color:#8df6d6;color:#fff;box-shadow:0 0 0 3px rgba(66,232,184,.34),0 4px 16px rgba(10,64,51,.5)}
- #ui.walking #mobileActions{display:block;position:fixed;right:14px;bottom:64px;width:176px;height:172px;pointer-events:none;z-index:6}
- #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 12px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 14px rgba(5,22,20,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+ #ui.walking #stick{display:grid;bottom:max(14px,env(safe-area-inset-bottom));left:10px;width:112px;height:112px;background:rgba(16,42,39,.34);border:2px solid rgba(255,255,255,.52);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ #ui.walking #stick div{width:46px;height:46px;background:rgba(255,254,248,.92);box-shadow:0 2px 10px rgba(0,0,0,.32)}
+ #ui.walking #mobileActions{display:block;position:fixed;right:6px;bottom:max(12px,env(safe-area-inset-bottom));width:164px;height:206px;pointer-events:none;z-index:6}
+ #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 12.5px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 14px rgba(5,22,20,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
  #ui.walking #mobileActions button:active,#ui.walking #mobileActions button.active{background:linear-gradient(135deg,#20a985,#146d57);border-color:#9af7db;color:#fff;transform:scale(.95)}
- #ui.walking #mJump{right:0;bottom:0;width:58px;height:58px;font-size:15px;background:rgba(19,100,82,.82);border-color:rgba(255,254,248,.78)}
- #ui.walking #mView{right:68px;bottom:6px;width:44px;height:44px;font-size:11.5px}
- #ui.walking #mRide,#ui.walking #mSoar{right:120px;bottom:10px;width:44px;height:44px;font-size:11.5px}
- #ui.walking #mLaugh{right:114px;bottom:62px;width:42px;height:42px;font-size:11px}
- #ui.walking #mFlyUp{right:8px;bottom:68px;width:40px;height:40px;font-size:16px}
- #ui.walking #mFlyDown{right:62px;bottom:62px;width:40px;height:40px;font-size:16px}
- #ui.walking #mInteract{right:0;bottom:118px;width:auto!important;min-width:88px;max-width:min(220px,60vw);height:36px;padding:0 14px;white-space:nowrap;border-radius:99px;background:linear-gradient(135deg,#188f71,#0f634e);border:1.5px solid #9df7dc;color:#fffef8;font-size:12px;box-shadow:0 6px 18px rgba(8,52,42,.52);overflow:hidden;text-overflow:ellipsis}
+ #ui.walking #mJump{right:0;bottom:0;width:68px;height:68px;font-size:17px;background:rgba(19,100,82,.84);border-color:rgba(255,254,248,.8)}
+ #ui.walking #mSoar,#ui.walking #mRide{right:2px;bottom:78px;width:50px;height:50px;font-size:12.5px}
+ #ui.walking #mView{right:78px;bottom:2px;width:50px;height:50px;font-size:12.5px}
+ #ui.walking #mLaugh{right:62px;bottom:64px;width:48px;height:48px;font-size:12px}
+ #ui.walking #mFlyUp{right:2px;bottom:138px;width:46px;height:46px;font-size:17px}
+ #ui.walking #mFlyDown{right:58px;bottom:122px;width:46px;height:46px;font-size:17px}
+ #ui.walking #mInteract{right:0;bottom:140px;width:auto!important;min-width:96px;max-width:min(240px,60vw);height:38px;padding:0 14px;white-space:nowrap;border-radius:99px;background:linear-gradient(135deg,#188f71,#0f634e);border:1.5px solid #9df7dc;color:#fffef8;font-size:13px;box-shadow:0 6px 18px rgba(8,52,42,.52);overflow:hidden;text-overflow:ellipsis}
+ #ui.walking #mobileActions:has(#mFlyUp:not([hidden]),#mFlyDown:not([hidden])) #mInteract{bottom:192px}
  #ui.walking #mini{width:80px;top:calc(var(--gap) + 52px);right:var(--edge);bottom:auto;border-width:3px}
  #ui.walking #boardPrompt{display:none!important}
 }
 @media(pointer:coarse) and (max-width:960px){
  #ui.walking #controls{display:none!important}
- #ui.walking #stick,#ui.walking #mSprint,#ui.walking #mobileActions{bottom:max(18px,env(safe-area-inset-bottom))}
 }
 @media(max-width:460px){
  body:not(.sim-landscape) #ui{--edge:10px;--gap:12px}
@@ -689,18 +687,30 @@ body.sim-landscape #chalkInput{height:64px;padding:6px 9px}
  body:not(.sim-landscape) #ui.walking #mini{width:70px;top:calc(var(--gap) + 46px)}
  body:not(.sim-landscape) #ui #tip,body:not(.sim-landscape) #ui.in-game #tip{top:calc(var(--gap) + 86px);left:var(--edge);right:auto;transform:none;max-width:calc(100vw - 98px);padding:6px 11px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
  body:not(.sim-landscape) #ui.has-shard #tip{display:none!important}
+ body:not(.sim-landscape) #ui.walking #stick{bottom:max(14px,env(safe-area-inset-bottom));left:10px;width:112px;height:112px}
+ body:not(.sim-landscape) #ui.walking #stick div{width:46px;height:46px}
+ body:not(.sim-landscape) #ui.walking #mobileActions{right:6px;bottom:max(12px,env(safe-area-inset-bottom));width:164px;height:206px}
+ body:not(.sim-landscape) #ui.walking #mJump{right:0;bottom:0;width:68px;height:68px;font-size:17px}
+ body:not(.sim-landscape) #ui.walking #mSoar,body:not(.sim-landscape) #ui.walking #mRide{right:2px;bottom:78px;width:50px;height:50px;font-size:12.5px}
+ body:not(.sim-landscape) #ui.walking #mView{right:78px;bottom:2px;width:50px;height:50px;font-size:12.5px}
+ body:not(.sim-landscape) #ui.walking #mLaugh{right:62px;bottom:64px;width:48px;height:48px;font-size:12px}
+ body:not(.sim-landscape) #ui.walking #mFlyUp{right:2px;bottom:138px;width:46px;height:46px;font-size:17px}
+ body:not(.sim-landscape) #ui.walking #mFlyDown{right:58px;bottom:122px;width:46px;height:46px;font-size:17px}
+ body:not(.sim-landscape) #ui.walking #mInteract{right:0;bottom:140px;height:38px;font-size:13px}
+ body:not(.sim-landscape) #ui.walking #mobileActions:has(#mFlyUp:not([hidden]),#mFlyDown:not([hidden])) #mInteract{bottom:192px}
 }
 @media(max-width:420px){
- #ui.walking #stick{left:10px;width:82px;height:82px}
- #ui.walking #mSprint{left:98px;width:40px;height:40px;font-size:11px}
- #ui.walking #mobileActions{right:10px;width:162px;height:158px}
- #ui.walking #mJump{width:56px;height:56px;font-size:15px}
- #ui.walking #mView{right:64px;width:42px;height:42px;font-size:11px}
- #ui.walking #mRide,#ui.walking #mSoar{right:112px;width:40px;height:40px;font-size:11px}
- #ui.walking #mLaugh{right:108px;bottom:58px;width:38px;height:38px;font-size:10.5px}
- #ui.walking #mFlyUp{right:8px;bottom:64px;width:38px;height:38px}
- #ui.walking #mFlyDown{right:60px;bottom:58px;width:38px;height:38px}
- #ui.walking #mInteract{bottom:110px;height:34px;padding:0 12px;font-size:11.5px}
+ body:not(.sim-landscape) #ui.walking #stick{left:10px;width:112px;height:112px}
+ body:not(.sim-landscape) #ui.walking #stick div{width:46px;height:46px}
+ body:not(.sim-landscape) #ui.walking #mobileActions{right:6px;width:164px;height:206px}
+ body:not(.sim-landscape) #ui.walking #mJump{right:0;bottom:0;width:68px;height:68px;font-size:17px}
+ body:not(.sim-landscape) #ui.walking #mSoar,body:not(.sim-landscape) #ui.walking #mRide{right:2px;bottom:78px;width:50px;height:50px;font-size:12.5px}
+ body:not(.sim-landscape) #ui.walking #mView{right:78px;bottom:2px;width:50px;height:50px;font-size:12.5px}
+ body:not(.sim-landscape) #ui.walking #mLaugh{right:62px;bottom:64px;width:48px;height:48px;font-size:12px}
+ body:not(.sim-landscape) #ui.walking #mFlyUp{right:2px;bottom:138px;width:46px;height:46px;font-size:17px}
+ body:not(.sim-landscape) #ui.walking #mFlyDown{right:58px;bottom:122px;width:46px;height:46px;font-size:17px}
+ body:not(.sim-landscape) #ui.walking #mInteract{right:0;bottom:140px;height:38px;font-size:13px}
+ body:not(.sim-landscape) #ui.walking #mobileActions:has(#mFlyUp:not([hidden]),#mFlyDown:not([hidden])) #mInteract{bottom:192px}
 }
 @media(max-width:360px){
  #ui header b{font-size:12px}
@@ -710,29 +720,30 @@ body.sim-landscape #chalkInput{height:64px;padding:6px 9px}
  #ui #tools button{width:22px}
 }
 @media(pointer:coarse) and (orientation:landscape) and (max-width:960px),(max-height:500px) and (orientation:landscape){
- #ui.walking #stick{bottom:14px;left:calc(var(--edge) + 6px);width:82px;height:82px}
- #ui.walking #mSprint{bottom:14px;left:calc(var(--edge) + 96px);width:42px;height:42px;font-size:11px}
- #ui.walking #mobileActions{right:calc(var(--edge) + 4px);bottom:14px;width:162px;height:146px}
- #ui.walking #mJump{width:52px;height:52px;font-size:14px}
- #ui.walking #mView{right:60px;bottom:4px;width:40px;height:40px;font-size:11px}
- #ui.walking #mRide,#ui.walking #mSoar{right:108px;bottom:8px;width:40px;height:40px;font-size:11px}
- #ui.walking #mLaugh{right:104px;bottom:54px;width:38px;height:38px;font-size:10.5px}
- #ui.walking #mFlyUp{right:6px;bottom:60px;width:36px;height:36px}
- #ui.walking #mFlyDown{right:54px;bottom:54px;width:36px;height:36px}
- #ui.walking #mInteract{bottom:104px;height:32px;padding:0 11px;font-size:11px}
+ #ui.walking #stick{bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,var(--edge-l,10px));width:126px;height:126px}
+ #ui.walking #stick div{width:52px;height:52px}
+ #ui.walking #mobileActions{right:max(6px,var(--edge-r,6px));bottom:max(6px,env(safe-area-inset-bottom));width:170px;height:215px}
+ #ui.walking #mJump{right:0;bottom:0;width:74px;height:74px;font-size:18px}
+ #ui.walking #mSoar,#ui.walking #mRide{right:2px;bottom:84px;width:54px;height:54px;font-size:13px}
+ #ui.walking #mView{right:84px;bottom:2px;width:54px;height:54px;font-size:13px}
+ #ui.walking #mLaugh{right:66px;bottom:68px;width:52px;height:52px;font-size:13px}
+ #ui.walking #mFlyUp{right:2px;bottom:146px;width:50px;height:50px;font-size:18px}
+ #ui.walking #mFlyDown{right:62px;bottom:128px;width:50px;height:50px;font-size:18px}
+ #ui.walking #mInteract{right:0;bottom:150px;height:40px;min-width:102px;max-width:min(240px,60vw);padding:0 15px;font-size:13.5px;border-radius:99px}
+ #ui.walking #mobileActions:has(#mFlyUp:not([hidden]),#mFlyDown:not([hidden])) #mInteract{bottom:204px}
 }
 body.sim-landscape #ui #schedule{top:50px}
-body.sim-landscape #ui #tip{top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(360px,calc(var(--sim-w,100vh) - 360px))}
-body.sim-landscape #ui.walking #stick{display:grid;bottom:14px;left:calc(var(--edge-l,14px) + 6px);width:82px;height:82px}
-body.sim-landscape #ui.walking #mSprint{display:grid;place-items:center;position:fixed;bottom:14px;left:calc(var(--edge-l,14px) + 96px);width:42px;height:42px;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.55);color:#f3faf7;font:700 11px/1 "Microsoft YaHei",sans-serif;z-index:6}
-body.sim-landscape #ui.walking #mSprint.active,body.sim-landscape #ui.walking #mSprint[aria-pressed=true]{background:linear-gradient(135deg,#1ca17e,#126c56);border-color:#8df6d6;color:#fff}
-body.sim-landscape #ui.walking #mobileActions{display:block;position:fixed;right:calc(var(--edge-r,14px) + 4px);bottom:14px;width:162px;height:146px;pointer-events:none;z-index:6}
-body.sim-landscape #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 11.5px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 12px rgba(5,22,20,.38)}
-body.sim-landscape #ui.walking #mJump{right:0;bottom:0;width:52px;height:52px;font-size:14px;background:rgba(19,100,82,.82)}
-body.sim-landscape #ui.walking #mView{right:60px;bottom:4px;width:40px;height:40px;font-size:11px}
-body.sim-landscape #ui.walking #mRide,body.sim-landscape #ui.walking #mSoar{right:108px;bottom:8px;width:40px;height:40px;font-size:11px}
-body.sim-landscape #ui.walking #mLaugh{right:104px;bottom:54px;width:38px;height:38px;font-size:10.5px}
-body.sim-landscape #ui.walking #mFlyUp{right:6px;bottom:60px;width:36px;height:36px;font-size:15px}
-body.sim-landscape #ui.walking #mFlyDown{right:54px;bottom:54px;width:36px;height:36px;font-size:15px}
-body.sim-landscape #ui.walking #mInteract{right:0;bottom:104px;width:auto;min-width:90px;max-width:200px;height:32px;padding:0 11px;border-radius:99px;background:linear-gradient(135deg,#188f71,#0f634e);border-color:#9df7dc;font-size:11px}
+body.sim-landscape #ui #tip{top:auto;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(320px,calc(var(--sim-w,100vh) - 384px))}
+body.sim-landscape #ui.walking #stick{display:grid;bottom:10px;left:calc(var(--edge-l,10px));width:126px;height:126px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.sim-landscape #ui.walking #stick div{width:52px;height:52px}
+body.sim-landscape #ui.walking #mobileActions{display:block;position:fixed;right:calc(var(--edge-r,6px));bottom:6px;width:170px;height:215px;pointer-events:none;z-index:6}
+body.sim-landscape #ui.walking #mobileActions button{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin:0;padding:0;border-radius:50%;background:rgba(14,42,38,.66);border:1.5px solid rgba(255,255,255,.58);color:#fffef8;font:700 13px/1 "Microsoft YaHei",sans-serif;box-shadow:0 4px 12px rgba(5,22,20,.38)}
+body.sim-landscape #ui.walking #mJump{right:0;bottom:0;width:74px;height:74px;font-size:18px;background:rgba(19,100,82,.84)}
+body.sim-landscape #ui.walking #mSoar,body.sim-landscape #ui.walking #mRide{right:2px;bottom:84px;width:54px;height:54px;font-size:13px}
+body.sim-landscape #ui.walking #mView{right:84px;bottom:2px;width:54px;height:54px;font-size:13px}
+body.sim-landscape #ui.walking #mLaugh{right:66px;bottom:68px;width:52px;height:52px;font-size:13px}
+body.sim-landscape #ui.walking #mFlyUp{right:2px;bottom:146px;width:50px;height:50px;font-size:18px}
+body.sim-landscape #ui.walking #mFlyDown{right:62px;bottom:128px;width:50px;height:50px;font-size:18px}
+body.sim-landscape #ui.walking #mInteract{right:0;bottom:150px;width:auto;min-width:102px;max-width:min(240px,60vw);height:40px;padding:0 15px;border-radius:99px;background:linear-gradient(135deg,#188f71,#0f634e);border-color:#9df7dc;font-size:13.5px}
+body.sim-landscape #ui.walking #mobileActions:has(#mFlyUp:not([hidden]),#mFlyDown:not([hidden])) #mInteract{bottom:204px}
 body.sim-landscape #ui.walking #boardPrompt{display:none!important}

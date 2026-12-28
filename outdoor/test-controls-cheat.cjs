@@ -156,15 +156,13 @@ async function testMobileGenshinHud(browser) {
  await page.tap('#walk'); await page.tap('#depart')
  await page.waitForTimeout(700)
  assert(await page.isVisible('#stick'), 'Mobile joystick #stick visible')
- assert(await page.isVisible('#mSprint'), 'Mobile #mSprint visible')
+ assert.equal(await page.locator('#mSprint').count(), 0, 'Mobile #mSprint intentionally removed')
  assert(await page.isVisible('#mobileActions'), 'Mobile #mobileActions visible')
  assert(await page.isVisible('#mJump'), 'Mobile #mJump visible')
  assert(await page.isVisible('#mView'), 'Mobile #mView visible')
  assert(await page.isHidden('#mInteract'), '#mInteract hidden away from hotspot')
  assert(await page.isHidden('#mFlyUp'), '#mFlyUp hidden when not flying')
- // Sprint toggle
- await page.tap('#mSprint')
- assert.equal(await page.getAttribute('#mSprint', 'aria-pressed'), 'true', '#mSprint toggles active')
+ // Auto-sprint via joystick outer ring (no #mSprint button)
  // 1-finger touch swipe rotates camera without accidental stepGoal
  const cdp = await ctx.newCDPSession(page)
  const beforeSwipe = await page.evaluate(() => ({ c: [...window.center], a: window.angle }))
@@ -181,9 +179,9 @@ async function testMobileGenshinHud(browser) {
  await page.waitForSelector('#mInteract:not([hidden])', { timeout: 8000 })
  const mIntText = await page.textContent('#mInteract')
  assert(mIntText.includes('毕业留言板'), '#mInteract shows hotspot label: ' + mIntText)
- // Check zero overlap between top bars (#tools, #schedule, #mini) and bottom HUD (#stick, #mSprint, #mobileActions)
+ // Check zero overlap between top bars (#tools, #schedule, #mini) and bottom HUD (#stick, #mobileActions)
  const noOverlap = await page.evaluate(() => {
-  const names = ['#tools', '#schedule', '#stick', '#mSprint', '#mobileActions', '#mini', '#cheatBtn']
+  const names = ['#tools', '#schedule', '#stick', '#mobileActions', '#mini', '#cheatBtn']
   const rects = names
    .map(s => ({ s, r: document.querySelector(s)?.getBoundingClientRect() }))
    .filter(x => x.r && x.r.width > 0 && x.r.height > 0)

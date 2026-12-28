@@ -25,10 +25,13 @@ const K_GUARD = 3
 const K_STAIR = 4
 const K_PILLAR = 5
 const K_DIVIDER = 6
+const K_CAM = 7
 
 const SOLID_MAT_RE = /^(陶砖|砖红|连廊深红砖|楼梯间陶砖隔墙|教室内墙|走廊内墙|食堂暖陶砖|食堂浅灰砖|球馆暖墙|白模 · 主体|米白石材|灰白幕墙|礼堂石柱|围墙砖柱|文化墙红砖|展板 · 暗红|黑花岗岩|花岗灰座|菱形球网|球场墨绿钢管|雕塑暖石|汉白玉|碑石深灰|食堂混凝土顶|深炭平顶|梯间墙裙|柱脚瓷砖|看台立柱红)$/
-const LOW_MAT_RE = /^(校界栏杆|门栏银灰|不锈钢栏杆|楼梯不锈钢|庭院路缘|绿篱|LED绿篱|红叶绿篱|连廊灌木深|连廊红檵木|红檵木深红|红叶石楠|金叶女贞|围网地梁|花坛深绿)$/
-const IGNORE_MAT_RE = /场地|草坪|铺装|水面|道路|球场|跑道|花瓣|花簇|灌木|女贞|香樟|树|灯罩|采光透玻|礼堂幕墙透玻|场馆透玻|窗灯|自习窗灯|湖水面/
+const LOW_MAT_RE = /^(校界栏杆|门栏银灰|不锈钢栏杆|楼梯不锈钢|绿篱|LED绿篱|红叶绿篱|连廊灌木深|连廊红檵木|红檵木深红|红叶石楠|金叶女贞|花坛深绿)$/
+const LOW_SHRUB_RE = /^(红檵木深红|金叶女贞|红叶石楠|花坛深绿|连廊灌木深|连廊红檵木)$/
+const CAM_ONLY_MAT_RE = /^(深灰金属|教室门木|教室玻璃|蓝绿玻璃|浅窗|浅灰 · 暂估体块|楼梯踢面|楼梯侧帮|礼堂幕墙透玻|采光透玻|栏杆玻璃)$/
+const IGNORE_MAT_RE = /场地|草坪|铺装|水面|道路|球场|跑道|花瓣|花簇|灌木|女贞|香樟|树|灯罩|采光透玻|礼堂幕墙透玻|场馆透玻|窗灯|自习窗灯|湖水面|庭院路缘|围网地梁/
 
 const stripSuffix = name => (name ? name.replace(/\.\d+$/, '') : '')
 const cellKey = (cx, cz) => ((cx + 512) << 11) | ((cz + 512) & 0x7ff)
@@ -131,7 +134,7 @@ function createIntStore(cap = 1024) {
   }
 }
 
-const KIND_NAMES = ['', 'wall', 'low', 'guardrail', 'stair-rail', 'pillar', 'divider']
+const KIND_NAMES = ['', 'wall', 'low', 'guardrail', 'stair-rail', 'pillar', 'divider', 'cam']
 
 function classifyMesh(mesh) {
   const mat = mesh.material
@@ -143,6 +146,7 @@ function classifyMesh(mesh) {
     if (name === '楼梯不锈钢') return { kind: K_STAIR, name }
     return { kind: K_LOW, name }
   }
+  if (CAM_ONLY_MAT_RE.test(name)) return { kind: K_CAM, name }
   if (IGNORE_MAT_RE.test(name)) return null
   if (SOLID_MAT_RE.test(name)) return { kind: K_WALL, name }
   return null
@@ -222,6 +226,7 @@ export function createCollisionWorld({
   let lowCount = 0
   let dividerCount = 0
   let pillarCount = 0
+  let camCount = 0
   let dynSerial = 0
 
   function insertCell(map, id, minX, maxX, minZ, maxZ) {
@@ -247,6 +252,7 @@ export function createCollisionWorld({
     else if (kind === K_LOW || kind === K_GUARD || kind === K_STAIR) lowCount++
     else if (kind === K_DIVIDER) dividerCount++
     else if (kind === K_PILLAR) pillarCount++
+    else if (kind === K_CAM) camCount++
     return id
   }
 
@@ -257,8 +263,8 @@ export function createCollisionWorld({
       const d = decks[i]
       if (d.y1 !== undefined && d.y1 <= 0.5 && d.y0 > d.y1) {
         const v = d.eastWest ? d.z0 - 0.15 : d.x1 + 0.05
-        if (d.eastWest) addStaticBox(d.x0 - 0.3, d.x1 + 0.3, 0, 19, v - 0.55, v + 0.55, K_DIVIDER)
-        else addStaticBox(v - 0.55, v + 0.55, 0, 19, d.z0 - 0.3, d.z1 + 0.3, K_DIVIDER)
+        if (d.eastWest) addStaticBox(d.x0 - 0.3, d.x1 + 0.3, 0, 19, v - 0.24, v + 0.24, K_DIVIDER)
+        else addStaticBox(v - 0.24, v + 0.24, 0, 19, d.z0 - 0.3, d.z1 + 0.3, K_DIVIDER)
       }
       if (d.y1 !== undefined && Math.abs(d.y1 - 18) <= 0.05) {
         if (d.eastWest) addStaticBox(d.x1 - 0.32, d.x1 + 0.28, 17.8, 19.5, d.z1 - 0.06, d.z1 + 2.55, K_DIVIDER)
@@ -282,7 +288,7 @@ export function createCollisionWorld({
     }
   }
 
-  function ingestLowMesh(pos, idx, count, kind, bucketXZ, bucketY) {
+  function ingestLowMesh(pos, idx, count, kind, bucketXZ, bucketY, minHeight = 0.06) {
     const merged = new Map()
     for (let i = 0; i < count; i += 3) {
       const ia = (idx ? idx[i] : i) * 3
@@ -323,6 +329,7 @@ export function createCollisionWorld({
       }
     }
     for (const r of merged.values()) {
+      if (r[3] - r[2] < minHeight) continue
       addStaticBox(r[0], r[1], r[2], r[3], r[4], r[5], kind)
     }
   }
@@ -337,23 +344,48 @@ export function createCollisionWorld({
       const cx = pos[ic], cy = pos[ic + 1], cz = pos[ic + 2]
       const minY = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy)
       const maxY = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy)
-      if (maxY - minY < 0.12) continue
+      const minX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx)
+      const maxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx)
+      const minZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz)
+      const maxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz)
       const ux = bx - ax, uy = by - ay, uz = bz - az
       const vx = cx - ax, vy = cy - ay, vz = cz - az
       const nx = uy * vz - uz * vy
       const ny = uz * vx - ux * vz
       const nz = ux * vy - uy * vx
       const nLenSq = nx * nx + ny * ny + nz * nz
-      if (nLenSq < 1e-10 || (ny * ny) / nLenSq > 0.52) continue
-      const minX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx)
-      const maxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx)
-      const minZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz)
-      const maxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz)
+      if (nLenSq < 1e-10) continue
+      if ((ny * ny) / nLenSq > 0.49) {
+        // Horizontal building slabs (|ny|/nLen > 0.7): camera-only blocker.
+        addStaticBox(minX, maxX, minY, maxY, minZ, maxZ, K_CAM, -1)
+        continue
+      }
+      if (maxY - minY < 0.36) continue
       const dx = maxX - minX, dz = maxZ - minZ
+      const kind = (minY < 0.35 && maxY <= 1.32) ? K_LOW : K_WALL
       const triOff = (dx >= 0.09 && dz >= 0.09)
         ? tris.push9(ax, ay, az, bx, by, bz, cx, cy, cz)
         : -1
-      addStaticBox(minX, maxX, minY, maxY, minZ, maxZ, K_WALL, triOff)
+      addStaticBox(minX, maxX, minY, maxY, minZ, maxZ, kind, triOff)
+    }
+  }
+
+  function ingestCamMesh(pos, idx, count) {
+    for (let i = 0; i < count; i += 3) {
+      const ia = (idx ? idx[i] : i) * 3
+      const ib = (idx ? idx[i + 1] : i + 1) * 3
+      const ic = (idx ? idx[i + 2] : i + 2) * 3
+      const ax = pos[ia], ay = pos[ia + 1], az = pos[ia + 2]
+      const bx = pos[ib], by = pos[ib + 1], bz = pos[ib + 2]
+      const cx = pos[ic], cy = pos[ic + 1], cz = pos[ic + 2]
+      const minX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx)
+      const maxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx)
+      const minY = ay < by ? (ay < cy ? ay : cy) : (by < cy ? by : cy)
+      const maxY = ay > by ? (ay > cy ? ay : cy) : (by > cy ? by : cy)
+      const minZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz)
+      const maxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz)
+      if (maxX - minX < 1e-4 && maxY - minY < 1e-4 && maxZ - minZ < 1e-4) continue
+      addStaticBox(minX, maxX, minY, maxY, minZ, maxZ, K_CAM, -1)
     }
   }
 
@@ -382,8 +414,13 @@ export function createCollisionWorld({
         scannedMeshes++
         sourceTris += (count / 3) | 0
         matCounts[cls.name] = (matCounts[cls.name] || 0) + ((count / 3) | 0)
-        if (cls.kind === K_STAIR) ingestLowMesh(pos, idx, count, cls.kind, 0.35, 1.0)
-        else if (cls.kind === K_GUARD || cls.kind === K_LOW) ingestLowMesh(pos, idx, count, cls.kind, 0.5, 1.4)
+        if (cls.kind === K_CAM) ingestCamMesh(pos, idx, count)
+        else if (cls.kind === K_STAIR) ingestLowMesh(pos, idx, count, cls.kind, 0.35, 1.0)
+        else if (cls.kind === K_GUARD) ingestLowMesh(pos, idx, count, cls.kind, 0.5, 1.4)
+        else if (cls.kind === K_LOW) {
+          if (LOW_SHRUB_RE.test(cls.name)) ingestLowMesh(pos, idx, count, cls.kind, 0.30, 1.4, 0.42)
+          else ingestLowMesh(pos, idx, count, cls.kind, 0.5, 1.4)
+        }
         else ingestWallMesh(pos, idx, count)
       }
     }
@@ -480,7 +517,8 @@ export function createCollisionWorld({
       const d = Math.abs(h - curY)
       if (d <= 0.72 && d < bestD) { best = h; bestD = d; lastOnPlatform = isPlat }
     }
-    consider(surface(x, z), false)
+    const baseSurf = surface(x, z)
+    consider(baseSurf, false)
     const decks = plan && plan.decks
     if (decks) {
       for (let i = 0; i < decks.length; i++) {
@@ -506,6 +544,21 @@ export function createCollisionWorld({
       const roof = roofAt(x, z)
       if (roof !== null && curY >= roof && curY - roof <= 1.0) return roof
       consider(roof, false)
+    }
+    if (best === null && baseSurf === null) {
+      let sum = 0, cnt = 0
+      const n1 = surface(x + 0.55, z)
+      if (n1 !== null && Math.abs(n1 - curY) <= 0.35) { sum += n1; cnt++ }
+      const n2 = surface(x - 0.55, z)
+      if (n2 !== null && Math.abs(n2 - curY) <= 0.35) { sum += n2; cnt++ }
+      const n3 = surface(x, z + 0.55)
+      if (n3 !== null && Math.abs(n3 - curY) <= 0.35) { sum += n3; cnt++ }
+      const n4 = surface(x, z - 0.55)
+      if (n4 !== null && Math.abs(n4 - curY) <= 0.35) { sum += n4; cnt++ }
+      if (cnt >= 2) {
+        lastOnPlatform = false
+        return sum / cnt
+      }
     }
     return best
   }
@@ -601,6 +654,7 @@ export function createCollisionWorld({
           for (let i = 0; i < sList.length; i++) {
             const id = sList[i]
             const k = kd[id]
+            if (k === K_CAM) continue
             if (wallOnly && isJumpableKind(k)) continue
             const o = id * 6
             const minY = bd[o + 2], maxY = bd[o + 3]
@@ -784,11 +838,10 @@ export function createCollisionWorld({
     return vertOut
   }
 
-  function getClearCameraDistance(origin, offset, length) {
-    ensureReady()
-    const ox = origin.x, oy = origin.y, oz = origin.z
-    const dx = offset.x, dy = offset.y, dz = offset.z
-    const maxT = length + 0.3
+  const CAM_MARGIN = 0.34
+
+  function castCameraRay(ox, oy, oz, dx, dy, dz, length) {
+    const maxT = length + CAM_MARGIN
     const invX = Math.abs(dx) > 1e-6 ? 1 / dx : 1e12
     const invY = Math.abs(dy) > 1e-6 ? 1 / dy : 1e12
     const invZ = Math.abs(dz) > 1e-6 ? 1 / dz : 1e12
@@ -808,11 +861,11 @@ export function createCollisionWorld({
           for (let i = 0; i < sList.length; i++) {
             const id = sList[i]
             const k = kd[id]
-            if (k !== K_WALL && k !== K_PILLAR) continue
+            if (k !== K_WALL && k !== K_PILLAR && k !== K_DIVIDER && k !== K_CAM) continue
             const o = id * 6
-            const t = rayAABB(ox, oy, oz, invX, invY, invZ, bd[o], bd[o + 1], bd[o + 2], bd[o + 3], bd[o + 4], bd[o + 5], best + 0.3)
+            const t = rayAABB(ox, oy, oz, invX, invY, invZ, bd[o], bd[o + 1], bd[o + 2], bd[o + 3], bd[o + 4], bd[o + 5], best + CAM_MARGIN)
             if (t >= 0) {
-              const clamped = Math.max(0, t - 0.3)
+              const clamped = Math.max(0, t - CAM_MARGIN)
               if (clamped < best) best = clamped
             }
           }
@@ -822,9 +875,9 @@ export function createCollisionWorld({
           for (let i = 0; i < dList.length; i++) {
             const obs = dynList[dList[i]]
             if (!obs || !obs.active || obs.jumpable) continue
-            const t = rayAABB(ox, oy, oz, invX, invY, invZ, obs.minX, obs.maxX, obs.minY, obs.maxY, obs.minZ, obs.maxZ, best + 0.3)
+            const t = rayAABB(ox, oy, oz, invX, invY, invZ, obs.minX, obs.maxX, obs.minY, obs.maxY, obs.minZ, obs.maxZ, best + CAM_MARGIN)
             if (t >= 0) {
-              const clamped = Math.max(0, t - 0.3)
+              const clamped = Math.max(0, t - CAM_MARGIN)
               if (clamped < best) best = clamped
             }
           }
@@ -839,6 +892,24 @@ export function createCollisionWorld({
     return best
   }
 
+  function getClearCameraDistance(origin, offset, length, rightVec = null, upVec = null) {
+    ensureReady()
+    const ox = origin.x, oy = origin.y, oz = origin.z
+    const dx = offset.x, dy = offset.y, dz = offset.z
+    let best = castCameraRay(ox, oy, oz, dx, dy, dz, length)
+    if (rightVec && upVec && best > 0) {
+      const rx = rightVec.x * 0.24, ry = rightVec.y * 0.24, rz = rightVec.z * 0.24
+      const ux = upVec.x * 0.16, uy = upVec.y * 0.16, uz = upVec.z * 0.16
+      for (let sr = -1; sr <= 1; sr += 2) {
+        for (let su = -1; su <= 1; su += 2) {
+          const d = castCameraRay(ox + sr * rx + su * ux, oy + sr * ry + su * uy, oz + sr * rz + su * uz, dx, dy, dz, best)
+          if (d < best) best = d
+        }
+      }
+    }
+    return best
+  }
+
   function getStats() {
     return {
       ready,
@@ -849,6 +920,7 @@ export function createCollisionWorld({
       lowRails: lowCount,
       dividers: dividerCount,
       pillars: pillarCount,
+      camOnly: camCount,
       dynCount: dynList.length,
       cellCount: cells.size,
       matCounts: { ...matCounts },
