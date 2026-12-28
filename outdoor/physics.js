@@ -389,11 +389,38 @@ export function createCollisionWorld({
     }
   }
 
+  function ingestCorridorGuards() {
+    const SLOPE = 1.5 / 86.5
+    const W_BLDS = [
+      { zS0: 113.86 }, { zS0: 158.86 }, { zS0: 202.36 }, { zS0: 245.86 },
+    ]
+    // Continuous solid guard along TEACH_W1..W4 south brick parapet to prevent hollow-rail trapping.
+    const spans = [[-12.45, 52.05, 2.90], [57.85, 74.05, 2.90]]
+    for (const b of W_BLDS) {
+      for (let f = 0; f < 6; f++) {
+        const y0 = f === 0 ? 0.0 : f * 3.6
+        const y1 = f === 0 ? 1.28 : y0 + 2.15
+        const kind = f === 0 ? K_LOW : K_WALL
+        for (const [sx0, sx1, offZ] of spans) {
+          const steps = Math.max(1, Math.ceil((sx1 - sx0) / 4.0))
+          const stepW = (sx1 - sx0) / steps
+          for (let i = 0; i < steps; i++) {
+            const x0 = sx0 + i * stepW, x1 = x0 + stepW
+            const xm = (x0 + x1) * 0.5
+            const zIn = b.zS0 - SLOPE * (xm + 5.0) + offZ
+            addStaticBox(x0, x1, y0, y1, zIn - 0.14, zIn + 0.34, kind)
+          }
+        }
+      }
+    }
+  }
+
   function ensureReady() {
     if (ready) return getStats()
     ready = true
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
     ingestDividers()
+    ingestCorridorGuards()
     ingestPillars()
     const seen = new Set()
     const scanList = list => {

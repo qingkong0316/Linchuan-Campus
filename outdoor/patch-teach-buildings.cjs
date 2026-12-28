@@ -290,13 +290,28 @@ function buildBuildingExtras(b) {
       }
     }
 
-    // Seal BOTH south doorways of C5 (Teacher Office, x=[58.2, 71.0]) on ALL 6 floors
+    // C5 Teacher Office: (2) sole closed double-leaf main door on WEST wall (x=57.80 facing -X into E-zone)
+    const dZ0 = zN + 9.8, dZ1 = zN + 11.6, dTop = zf + 2.40
+    pushBox(bufs.door, 57.73, 57.80, baseY, dTop, dZ0, dZ1)
+    pushBox(bufs.mullion, 57.71, 57.74, baseY, dTop + 0.05, dZ0 - 0.06, dZ0)
+    pushBox(bufs.mullion, 57.71, 57.74, baseY, dTop + 0.05, dZ1, dZ1 + 0.06)
+    pushBox(bufs.mullion, 57.71, 57.74, dTop, dTop + 0.06, dZ0 - 0.06, dZ1 + 0.06)
+    pushBox(bufs.mullion, 57.705, 57.73, baseY, dTop, (dZ0 + dZ1) / 2 - 0.015, (dZ0 + dZ1) / 2 + 0.015)
+
+    // C5 Teacher Office: (3) close ALL south doorways & windows flush (zero peeking/gaps)
     for (const [dx0, dx1] of [[59.25, 60.45], [68.75, 69.95]]) {
-      // Solid closed wooden door slab (0.12m thick) filling full opening height 0..2.90m
-      pushSlopedBox(bufs.door, b, dx0, dx1, zf, zf + TRANSOM_TOP, -0.14, -0.02)
-      // Solid 教室内墙 backing slab 0.08m inside closed door so physics.js treats it as K_WALL
-      pushSlopedBox(bufs.inner, b, dx0 - 0.05, dx1 + 0.05, zf, zf + TRANSOM_TOP + 0.02, -0.24, -0.16)
+      pushSlopedBox(bufs.corr, b, dx0 - 0.02, dx1 + 0.02, zf, topY, -0.10, 0.0)
+      pushSlopedBox(bufs.inner, b, dx0 - 0.05, dx1 + 0.05, zf, topY, -0.24, -0.10)
     }
+    for (const [wx0, wx1] of [[61.52, 64.37], [64.83, 67.68]]) {
+      pushSlopedBox(bufs.inner, b, wx0 - 0.02, wx1 + 0.02, zf + 0.85, zf + 2.96, -0.24, -0.11)
+      pushSlopedBox(bufs.corr, b, wx0 - 0.02, wx1 + 0.02, zf + 0.85, zf + 2.96, -0.11, -0.05)
+      pushSlopedBox(bufs.mullion, b, wx0 - 0.02, wx1 + 0.02, zf + 0.85, zf + 0.91, -0.06, 0.01)
+      pushSlopedBox(bufs.mullion, b, wx0 - 0.02, wx1 + 0.02, zf + 2.90, zf + 2.96, -0.06, 0.01)
+      pushSlopedBox(bufs.mullion, b, (wx0 + wx1) / 2 - 0.025, (wx0 + wx1) / 2 + 0.025, zf + 0.85, zf + 2.96, -0.06, 0.01)
+    }
+    // Back east-end window (71.32..73.07) with solid interior wall so nothing peeks inside
+    pushSlopedBox(bufs.inner, b, 71.20, 73.20, zf + 0.85, zf + 3.00, -0.35, -0.22)
   }
   return bufs
 }
@@ -307,9 +322,21 @@ function patchBatches(decoded) {
   const extrasByBld = new Map(BUILDINGS.map(b => [b.id, buildBuildingExtras(b)]))
 
   for (const batch of batches) {
+    const matName = mats[batch.m].name
+    // Remove protruding west-end E-zone red brick column (Fig 2 item 1) on CONN_W1..W3
+    if (/^CONN_W[123]$/.test(batch.id) && batch.r === 0 && matName === '陶砖') {
+      rebuildBatch(batch, bb => {
+        if (bb[0] >= 51.80 && bb[1] <= 52.45 && bb[3] <= 21.65) {
+          for (const b of BUILDINGS) {
+            if (bb[4] >= b.zS0 - 0.95 && bb[5] <= b.zS0 - 0.20) return false
+          }
+        }
+        return true
+      }, null)
+      continue
+    }
     const b = bMap.get(batch.id)
     if (!b || batch.r !== 0) continue
-    const matName = mats[batch.m].name
     const ex = extrasByBld.get(b.id)
     const { zN, zS0 } = b
     const isHoriz = bb => Math.abs(bb[2] - bb[3]) < 0.01
@@ -319,11 +346,22 @@ function patchBatches(decoded) {
     } else if (matName === '讲台台阶') {
       rebuildBatch(batch, bb => bb[0] >= 46.5, ex.podium)
     } else if (matName === '教室玻璃') {
-      rebuildBatch(batch, bb => bb[0] >= 46.5, null)
+      // Drop old classroom glass AND C5 south door glass (Fig 2 item 3)
+      rebuildBatch(batch, bb => !(bb[0] < 71.10 && bb[4] >= zN), null)
     } else if (matName === '教室内墙') {
       rebuildBatch(batch, bb => bb[0] >= 46.5, ex.inner)
     } else if (matName === '教室门木') {
-      rebuildBatch(batch, bb => bb[0] >= 46.5, ex.door)
+      // Drop old classroom doors AND C5 south doors (Fig 2 items 2 & 3)
+      rebuildBatch(batch, bb => !(bb[0] < 71.10 && bb[4] >= zN), ex.door)
+    } else if (matName === '屋顶石板') {
+      // Drop stray 10cm dark slate bars left along the corridor floor (Fig 1 left line)
+      rebuildBatch(batch, bb => {
+        if (bb[0] >= -13.1 && bb[1] <= 46.4 && bb[3] < 21.5 && (bb[3] - bb[2]) <= 0.35) {
+          const zs = zSouth(b, Math.max(-13, Math.min(46, (bb[0] + bb[1]) * 0.5)))
+          if (bb[4] >= zs - 0.65 && bb[5] <= zs + 0.65) return false
+        }
+        return true
+      }, null)
     } else if (matName === '走廊内墙') {
       rebuildBatch(batch, bb => {
         // Keep horizontal top cap at y=3.6 in B-zone for test-finish-depth.cjs
@@ -340,6 +378,8 @@ function patchBatches(decoded) {
     } else if (matName === '陶砖') {
       rebuildBatch(batch, bb => {
         if (isHoriz(bb) && bb[2] >= 3.5 && bb[2] <= 21.65 && bb[0] >= -13.1 && bb[1] <= -4.85) return true
+        // Remove protruding west-end E-zone red brick column (Fig 2 item 1)
+        if (bb[0] >= 51.98 && bb[1] <= 52.72 && bb[4] >= zSouth(b, 52) - 0.85 && bb[5] <= zSouth(b, 52) + 0.05 && bb[3] <= 21.65) return false
         // Giant A+B north wall quad (split: A-zone slice restored in ex.brick)
         if (bb[0] < -23.0 && bb[1] > -5.5 && bb[4] > zN - 0.05 && bb[5] < zN + 0.05 && bb[2] >= 3.55 && bb[3] <= 21.65) return false
         // B-zone solid walls
@@ -350,6 +390,8 @@ function patchBatches(decoded) {
       }, ex.brick)
     } else if (matName === '米白石材') {
       rebuildBatch(batch, bb => {
+        // Drop B-zone south floor sill bar (Fig 1 left white bar)
+        if (bb[0] >= -12.60 && bb[1] <= -4.90 && bb[4] >= zS0 - 0.20 && bb[5] <= zS0 + 0.45 && bb[3] <= 21.65) return false
         if (bb[0] >= -13.05 && bb[1] <= 46.25 && bb[5] < zN + 0.05 && bb[2] >= 0.35 && bb[3] <= 21.35) return false
         return true
       }, ex.stone)
@@ -398,6 +440,15 @@ function patchPlan(plan) {
       if (d.x0 >= -5.1 && d.x1 <= 46.3 && d.z0 >= b.zN - 0.2) return false // old 4 classrooms
     }
     return true
+  }).map(d => {
+    if (d.y1 !== undefined || d.x0 < -13 || d.x1 > 74.5) return d
+    for (const b of BUILDINGS) {
+      const zMid = zSouth(b, (d.x0 + d.x1) * 0.5)
+      if (d.z0 >= zMid - 0.6 && d.z0 <= zMid + 0.8 && d.z1 >= zMid + 2.5 && d.z1 <= zMid + 3.4) {
+        return { ...d, z1: +(d.z1 - 0.30).toFixed(2) }
+      }
+    }
+    return d
   })
   const newDecks = []
   const r2 = v => +v.toFixed(2)

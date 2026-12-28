@@ -2,13 +2,13 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const ROOM_X0=-21.73,ROOM_X1=-17.28,ROOM_W=ROOM_X1-ROOM_X0,ROOM_D=2.55
-const DOOR_X=-16.32,DOOR_Z_OFF=1.00,C5_DOOR_X=69.35
+const DOOR_X=-16.32,DOOR_Z_OFF=1.00,C5_DOOR_X=57.68
 const BASE_Y_FALLBACK=[0.5,3.6,7.2,10.8,14.4,18.0]
 const BLD_DEF=[
- {id:'TEACH_W1',nZ0:103.20,sZ0:107.20,zFront:112.58},
- {id:'TEACH_W2',nZ0:148.20,sZ0:152.20,zFront:157.58},
- {id:'TEACH_W3',nZ0:191.70,sZ0:195.70,zFront:201.08},
- {id:'TEACH_W4',nZ0:235.20,sZ0:239.20,zFront:244.58},
+ {id:'TEACH_W1',nZ0:103.20,sZ0:107.20,zFront:112.58,c5Z:109.70},
+ {id:'TEACH_W2',nZ0:148.20,sZ0:152.20,zFront:157.58,c5Z:154.70},
+ {id:'TEACH_W3',nZ0:191.70,sZ0:195.70,zFront:201.08,c5Z:198.20},
+ {id:'TEACH_W4',nZ0:235.20,sZ0:239.20,zFront:244.58,c5Z:241.70},
 ]
 
 function boxG(w,h,d,tx=0,ty=0,tz=0){
@@ -230,7 +230,7 @@ export function buildRestrooms(scene,plan){
  for(const b of resolveFloorsByBuilding(plan)){
   const wcGrp=new T.Group(),c5Grp=new T.Group()
   const wcBounds=new T.Box3(new T.Vector3(ROOM_X0-.5,0,b.nZ0-.5),new T.Vector3(-16.20,22.0,b.sZ0+ROOM_D+.5))
-  const plaqueBounds=new T.Box3(new T.Vector3(b.c5DoorX-.85,0,b.zFront-.5),new T.Vector3(b.c5DoorX+.85,22.0,b.zFront+.8))
+  const plaqueBounds=new T.Box3(new T.Vector3(C5_DOOR_X-.85,0,b.c5Z-.95),new T.Vector3(C5_DOOR_X+.85,22.0,b.c5Z+.95))
   const nF=b.floorYs.length
   const floorIM=new T.InstancedMesh(floorG,tileMat,nF*2)
   const menIM=new T.InstancedMesh(menG,fixtureMat,nF)
@@ -252,9 +252,9 @@ export function buildRestrooms(scene,plan){
    // Doorway plaques facing east (+X) outside west stair landing
    wcGeos.push(makePlaqueQuad(.66,.24,0,DOOR_X,y0+2.46,b.sZ0+DOOR_Z_OFF,Math.PI/2))
    wcGeos.push(makePlaqueQuad(.66,.24,1,DOOR_X,y0+2.46,b.nZ0+DOOR_Z_OFF,Math.PI/2))
-   // Sealed C5 Teacher Office plaque facing south (+Z) above front door
+   // Sole closed C5 Teacher Office plaque facing west (-X) into E-zone corridor (Fig 2 item 2)
    const c5Y=fi===0?0.30:y0
-   c5Geos.push(makePlaqueQuad(.92,.31,2,b.c5DoorX,c5Y+2.62,b.zFront+.12,0))
+   c5Geos.push(makePlaqueQuad(.98,.33,2,C5_DOOR_X,c5Y+2.68,b.c5Z,-Math.PI/2))
 
    // Light interior fixture obstacles (keep x ∈ [-18.0, -16.2] doorway entries 100% clear)
    for(const z0 of [b.sZ0,b.nZ0]){
