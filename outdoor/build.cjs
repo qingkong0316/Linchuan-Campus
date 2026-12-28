@@ -62,8 +62,8 @@ if(pages){
  }
  bellConfig=`const bellUrls=${JSON.stringify(bellAssets)};`
  const preconnect=baseModelUrl?`<link rel="preconnect" href="${new URL(baseModelUrl).origin}" crossorigin>`:''
- const cdnFetch=`function fastFetch(u,fb){if(!u||u===fb)return fetch(fb);var ac=new AbortController(),t=setTimeout(function(){ac.abort()},3500);return fetch(u,{mode:'cors',signal:ac.signal}).then(function(r){clearTimeout(t);return r.ok?r:fetch(fb)}).catch(function(){clearTimeout(t);return fetch(fb)})}`
- preload=`${preconnect}<script>(function(){try{if(matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth&&localStorage.getItem('lc-orient')!=='portrait')document.documentElement.classList.add('boot-land')}catch(e){}var u=${JSON.stringify(url)},fb=${JSON.stringify(fallbackUrl)},c='linchuan-campus-v1';window.__campusUrl=u;window.__campusCache=c;window.__campusHit=false;${cdnFetch}function idbGet(){return new Promise(function(ok){try{var r=indexedDB.open('linchuan-campus-idb',1);r.onupgradeneeded=function(){r.result.createObjectStore('models')};r.onsuccess=function(){var g=r.result.transaction('models','readonly').objectStore('models').get(u);g.onsuccess=function(){ok(g.result||null)};g.onerror=function(){ok(null)}};r.onerror=function(){ok(null)}}catch(e){ok(null)}})}window.__campusReq=(async function(){try{if(window.caches){var cache=await caches.open(c);var hit=await cache.match(u)||await cache.match(fb);if(hit){window.__campusHit=true;document.documentElement.classList.add('cached-open');return hit}}}catch(e){}var buf=await idbGet();if(buf){window.__campusHit=true;document.documentElement.classList.add('cached-open');return new Response(buf,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(buf.byteLength)}})}return fastFetch(u,fb)})()})()</script>`
+ const cdnFetch=`function fastFetch(u,fb){if(!u||u===fb||/\\.(pages\\.dev|workers\\.dev)$/i.test(location.hostname))return fetch(fb);var ac=new AbortController(),t=setTimeout(function(){ac.abort()},3500);return fetch(u,{mode:'cors',signal:ac.signal}).then(function(r){clearTimeout(t);return r.ok?r:fetch(fb)}).catch(function(){clearTimeout(t);return fetch(fb)})}`
+ preload=`${preconnect}<script>(function(){try{if(matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth&&localStorage.getItem('lc-orient')!=='portrait')document.documentElement.classList.add('boot-land')}catch(e){}var isCf=/\\.(pages\\.dev|workers\\.dev)$/i.test(location.hostname),u=${JSON.stringify(url)},fb=${JSON.stringify(fallbackUrl)},c='linchuan-campus-v1';window.__campusUrl=isCf?fb:u;window.__campusCache=c;window.__campusHit=false;${cdnFetch}function idbGet(){return new Promise(function(ok){try{var r=indexedDB.open('linchuan-campus-idb',1);r.onupgradeneeded=function(){r.result.createObjectStore('models')};r.onsuccess=function(){var g=r.result.transaction('models','readonly').objectStore('models').get(window.__campusUrl);g.onsuccess=function(){ok(g.result||null)};g.onerror=function(){ok(null)}};r.onerror=function(){ok(null)}}catch(e){ok(null)}})}window.__campusReq=(async function(){try{if(window.caches){var cache=await caches.open(c);var hit=await cache.match(window.__campusUrl)||await cache.match(fb);if(hit){window.__campusHit=true;document.documentElement.classList.add('cached-open');return hit}}}catch(e){}var buf=await idbGet();if(buf){window.__campusHit=true;document.documentElement.classList.add('cached-open');return new Response(buf,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(buf.byteLength)}})}return fastFetch(window.__campusUrl,fb)})()})()</script>`
  model=`(window.__campusReq||fetch(${JSON.stringify(url)},${baseModelUrl?"{mode:'cors'}":'undefined'}))`
 }else{
  fs.mkdirSync(path.dirname(output),{recursive:true})
@@ -82,6 +82,30 @@ if(pages){
  const walkGz=z.gzipSync(fs.readFileSync(dir+'walk.bin'),{level:9})
  const walkH=hash8(walkGz),walkFile=`walk.${walkH}.bin`
  fs.writeFileSync('../docs/'+walkFile,walkGz)
+ fs.writeFileSync('../docs/_headers',[
+  '/*',
+  '  X-Content-Type-Options: nosniff',
+  '/index.html',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  '/sw.js',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  '/campus.bin',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '  Access-Control-Allow-Origin: *',
+  '/*.js',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '/*.css',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '/*.json',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '/*.bin',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '/*.webp',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '/*.mp3',
+  '  Cache-Control: public, max-age=31536000, immutable',
+  '',
+ ].join('\n'))
  const bundled=(await esbuild.build({entryPoints:['main.js'],plugins:[{name:'external-mp3',setup(b){b.onLoad({filter:/\.mp3$/},()=>({contents:'export default null',loader:'js'}))}}],bundle:true,minify:true,write:false,target:'es2022'})).outputFiles[0].text
  const appCode=`(async()=>{const _b=window.__lcBoot;const campusApi=_b.api,bellUrls=_b.bells,modelBytes=_b.modelBytes,dataGLB=(window.__campusReq||fetch(_b.modelUrl));const [plan,mask]=await Promise.all([window.__planReq||fetch(_b.planUrl).then(r=>r.json()),window.__walkReq||fetch(_b.walkUrl).then(r=>r.arrayBuffer())]);\n${bundled}\n})().catch(e=>{console.error(e);var el=document.getElementById('loadText');if(el)el.textContent='启动失败，请刷新重试';});`
  const appH=hash8(appCode),appFile=`app.${appH}.js`
