@@ -354,11 +354,11 @@ function patchBatches(decoded) {
       // Drop old classroom doors AND C5 south doors (Fig 2 items 2 & 3)
       rebuildBatch(batch, bb => !(bb[0] < 71.10 && bb[4] >= zN), ex.door)
     } else if (matName === '屋顶石板') {
-      // Drop stray 10cm dark slate bars left along the corridor floor (Fig 1 left line)
+      // Drop stray 10cm dark slate bars left along the corridor floor (Fig 1 left line + C5 wall foot)
       rebuildBatch(batch, bb => {
-        if (bb[0] >= -13.1 && bb[1] <= 46.4 && bb[3] < 21.5 && (bb[3] - bb[2]) <= 0.35) {
-          const zs = zSouth(b, Math.max(-13, Math.min(46, (bb[0] + bb[1]) * 0.5)))
-          if (bb[4] >= zs - 0.65 && bb[5] <= zs + 0.65) return false
+        if (bb[0] >= -13.1 && bb[1] <= 74.2 && bb[3] < 21.5 && (bb[3] - bb[2]) <= 0.35) {
+          const zs = zSouth(b, Math.max(-13, Math.min(74, (bb[0] + bb[1]) * 0.5)))
+          if (bb[4] >= zs - 0.85 && bb[5] <= zs + 0.85) return false
         }
         return true
       }, null)
