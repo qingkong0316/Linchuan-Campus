@@ -36,8 +36,8 @@ async function saveCachedModel(url,cacheName,chunks){
  }catch{}
  try{
   const buf=await new Blob(chunks).arrayBuffer()
-  const r=indexedDB.open('linchuan-campus-idb',1)
-  r.onupgradeneeded=()=>{r.result.createObjectStore('models')}
+  const r=indexedDB.open('linchuan-campus-idb',2)
+  r.onupgradeneeded=ev=>{const db=r.result;if(!db.objectStoreNames.contains('models'))db.createObjectStore('models');else if(ev.oldVersion<2)ev.target.transaction.objectStore('models').clear()}
   r.onsuccess=()=>{
    const tx=r.result.transaction('models','readwrite'),store=tx.objectStore('models')
    store.clear();store.put(buf,url)

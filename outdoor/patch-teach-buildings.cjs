@@ -392,6 +392,8 @@ function patchBatches(decoded) {
       rebuildBatch(batch, bb => {
         // Drop B-zone south floor sill bar (Fig 1 left white bar)
         if (bb[0] >= -12.60 && bb[1] <= -4.90 && bb[4] >= zS0 - 0.20 && bb[5] <= zS0 + 0.45 && bb[3] <= 21.65) return false
+        // Drop leftover east classroom sill stub at x=46.20..46.60
+        if (bb[0] >= 46.15 && bb[1] <= 46.65 && bb[2] >= 0.30 && bb[3] <= 21.65 && (bb[3] - bb[2]) <= 0.35 && bb[4] >= zSouth(b, 46.4) - 0.35 && bb[5] <= zSouth(b, 46.4) + 0.35) return false
         if (bb[0] >= -13.05 && bb[1] <= 46.25 && bb[5] < zN + 0.05 && bb[2] >= 0.35 && bb[3] <= 21.35) return false
         return true
       }, ex.stone)
