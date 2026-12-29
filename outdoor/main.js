@@ -81,7 +81,7 @@ async function start(){
    if(loadText)loadText.textContent='正在加载南门红榜与双湖锦鲤…'
   }
  }
- const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,restrooms,hall,realism,light,draw,wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats}]=await Promise.all([
+ const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,restrooms,hall,realism,light,draw,wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats,naturalFx}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
@@ -363,7 +363,7 @@ async function start(){
  }
  function isOverlayOpen(){
   const qz=document.getElementById('lcQuizModal')
-  return !!(cheatPanel?.isOpen()||hub?.isOpen()||photo?.isOpen()||(qz&&!qz.hidden)||document.querySelector('dialog[open]'))
+  return !!(naturalFx?.open()||cheatPanel?.isOpen()||hub?.isOpen()||photo?.isOpen()||(qz&&!qz.hidden)||document.querySelector('dialog[open]'))
  }
  function syncCenterDot(){
   const dot=$('centerDot')
@@ -546,15 +546,18 @@ async function start(){
   document.documentElement.style.setProperty('--sim-w',w+'px')
   document.documentElement.style.setProperty('--sim-h',h+'px')
   camera.aspect=w/h;camera.updateProjectionMatrix()
-  const qCfg=getQualityConfig?.()||{maxDpr:1.25,maxPixels:1650000}
+  let qCfg=getQualityConfig?.()||{maxDpr:1.25,maxPixels:1650000}
+  if(naturalFx?.hd()){qCfg={maxDpr:2.75,maxPixels:2850000};resIdx=0;resScale=1.0}
   baseRatio=Math.min(devicePixelRatio,qCfg.maxDpr,Math.sqrt(qCfg.maxPixels/Math.max(1,w*h)))
   fullRatio=baseRatio
   renderer.setDrawingBufferSize(w,h,baseRatio*resScale)
  }
  function applyResScale(nextIdx){
+  if(naturalFx?.hd())return
   const idx=clamp(nextIdx,0,RES_STEPS.length-1)
   if(idx===resIdx)return
   resIdx=idx;resScale=RES_STEPS[resIdx]
+  naturalFx?.setResScale(resScale)
   renderer.setDrawingBufferSize(viewW(),viewH(),baseRatio*resScale)
   const qCfg=getQualityConfig?.()
   if(resScale<=0.76)setMirrorEnabled?.(false)
@@ -1140,6 +1143,21 @@ async function start(){
   stickPid=null;joy=[0,0];stickSprint=false;stick.firstChild.style.transform='none'
   stick.classList.remove('sprinting')
  }
+ naturalFx?.attach({
+  canvas,stick,points:pointers,map:toViewDelta,zoom,
+  mode:()=>walking?(firstPerson?1:2):(eyeOffset?3:4),
+  size:()=>[viewW(),viewH()],gain:()=>sensitivity,isMobile:()=>isCoarse(),
+  drag:()=>{drag=true},
+  rotate:(x,y,mode)=>{
+   yaw-=x
+   if(mode<3)tilt=clamp(tilt+y,-1.25,mode===1?1.55:1.27)
+   else tilt=clamp(tilt-y,mode===3?-1.55:.12,mode===3?1.55:1.555)
+  },
+  move:(x,y,run)=>{joy=[x,y];stickSprint=run},
+  release:()=>{releasePad();unlock();stop()},
+  resize:()=>{resIdx=0;resScale=1.0;naturalFx?.setResScale(1.0);resize()},
+  isModal:isOverlayOpen
+ })
 
  const symbols=[
   ['#2764ae','M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7'],
@@ -1707,7 +1725,7 @@ async function start(){
   $('qualityBtn').title=`画质：${name}（点击切换）`
  }
  const applyQualityTier=tier=>{
-  setQuality?.(tier);resIdx=0;resScale=1.0;resize()
+  setQuality?.(tier);resIdx=0;resScale=1.0;naturalFx?.setResScale(1.0);resize()
   setMirrorEnabled?.((getQualityConfig?.()?.waterRes??0)>0)
   syncQualityBtn();cheatPanel?.syncUI?.()
  }
@@ -2011,6 +2029,7 @@ async function start(){
  function loop(t){
   const rawDt=clamp((t-last)/1000,.004,.25),dt=Math.min(rawDt,.08);last=t
   if(picker.open||$('alumni').open){syncCenterDot();requestAnimationFrame(loop);return}
+  naturalFx?.tick(rawDt)
   update(dt,t,rawDt)
   update302UI()
   const activeGame=minigames.getActive?.()||null

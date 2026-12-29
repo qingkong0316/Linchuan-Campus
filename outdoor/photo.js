@@ -205,7 +205,8 @@ function renderPostcardCanvas(sourceCanvas, preset, { framed, golden, ctx }) {
 
  g.save()
  g.beginPath(); g.rect(padX, padTop, sw, sh); g.clip()
- try { if (preset.css && preset.css !== 'none') g.filter = preset.css } catch {}
+ const activeFilter = (preset.css && preset.css !== 'none') ? preset.css : (sourceCanvas.style?.filter && sourceCanvas.style.filter !== 'none' ? sourceCanvas.style.filter : '')
+ try { if (activeFilter) g.filter = activeFilter } catch {}
  g.drawImage(sourceCanvas, padX, padTop, sw, sh)
  g.filter = 'none'
  if (preset.tint) {
@@ -354,7 +355,7 @@ export function createPhotoMode({ renderer, scene, camera, getContext, onToggleU
  function applyCanvasFilter() {
   const el = renderer?.domElement
   if (!el || !openState) return
-  el.style.filter = PRESETS[presetIdx].css
+  el.style.filter = (PRESETS[presetIdx].css && PRESETS[presetIdx].css !== 'none') ? PRESETS[presetIdx].css : (savedFilter || 'none')
  }
 
  function refreshUI() {

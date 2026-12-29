@@ -15,10 +15,11 @@ import {applyFinishDepth} from './finish-depth.js'
 import {winterBranches} from './winter-branches.js'
 import {createShelterMap,makeSnow,makeSeasonalParticles} from './snow.js'
 import {buildCampusRealism} from './campus-realism.js'
+import {createNaturalFx,CLOUD_SKY_UNIFORMS_GLSL} from './natural-fx.js'
 
 const QUALITY_TIERS={
  low:{lodNear:38,lodFar:42,nearShadow:false,bloom:false,particles:0,envScale:0,waterRes:0,shadowSize:1024,detailLevel:0,maxDpr:1.0,maxPixels:1050000,waterInterval:0},
- medium:{lodNear:46,lodFar:54,nearShadow:true,bloom:false,particles:.55,envScale:.85,waterRes:384,shadowSize:1536,detailLevel:.6,maxDpr:1.25,maxPixels:1650000,waterInterval:180},
+ medium:{lodNear:46,lodFar:54,nearShadow:true,bloom:false,particles:.55,envScale:.85,waterRes:384,shadowSize:2048,detailLevel:.6,maxDpr:1.25,maxPixels:1650000,waterInterval:180},
  high:{lodNear:56,lodFar:64,nearShadow:true,bloom:true,particles:1.0,envScale:1.0,waterRes:512,shadowSize:2048,detailLevel:1.0,maxDpr:1.45,maxPixels:2000000,waterInterval:110}
 }
 async function saveCachedModel(url,cacheName,chunks){
@@ -275,6 +276,7 @@ export async function makeScene(canvas,onStage){
  let lake,mirror,mirrorEnabled=true,lightPeriod=0
  const closeDetails=[],surfaces=[],buildings=[],pillars=[],lamps=new Set(),reflectiveMats=new Set()
  const time={value:0},evening={value:0},uDetailLevel={value:qualityCfg.detailLevel},sunDir={value:new T.Vector3(.52,.72,.46).normalize()}
+ const naturalFx=createNaturalFx();naturalFx.setQuality(quality);window.__lcNaturalFx=naturalFx
  const skyZen={value:new T.Color(0x4b96df)},skyEdge={value:new T.Color(0xcce4f5)}
  const duskMix={value:0},nightMix={value:0},sssTint={value:new T.Color(1.15,1.05,.52)}
  for(const [x0,y0,z0,x1,y1,z1] of decoded.pillars)pillars.push(new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1)))
@@ -460,6 +462,7 @@ export async function makeScene(canvas,onStage){
   }
   return m
  })
+ naturalFx.materials(mats)
  for(const b of decoded.batches){
   const m=mats[b.m],id=b.id,range=b.r
   const g=new T.BufferGeometry()
@@ -552,12 +555,13 @@ export async function makeScene(canvas,onStage){
   lake.visible=!m.visible
  }
  const updateLevels=buildingLevels(scene,buildings,frostLevel,evening,()=>qualityCfg)
- const skyUniforms={zen:skyZen,edge:skyEdge,brightness:{value:1},clockTime:time,sunDir,duskMix,nightMix,groundBounce:{value:new T.Color(0x526152)}}
+ const skyUniforms={...naturalFx.atmosphere(scene,surfaces,time),zen:skyZen,edge:skyEdge,brightness:{value:1},clockTime:time,sunDir,duskMix,nightMix,groundBounce:{value:new T.Color(0x526152)}}
  const skyVert='varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'
  const skyFragCore=`varying vec3 v;uniform vec3 zen,edge,sunDir,groundBounce;uniform float brightness,clockTime,duskMix,nightMix;
   float hash2(vec2 p){return fract(sin(dot(p,vec2(36.2,13.72)))*4382.31);}
   float hash3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),u=smoothstep(0.,1.,fract(p));return mix(mix(hash2(i),hash2(i+vec2(1,0)),u.x),mix(hash2(i+vec2(0,1)),hash2(i+1.),u.x),u.y);}
+  ${CLOUD_SKY_UNIFORMS_GLSL}
   vec3 computeSky(vec3 d,float hdrScale){
    float yPos=max(d.y,0.);
    vec3 col=mix(edge,zen,pow(smoothstep(0.,.82,yPos),.72));
@@ -569,6 +573,12 @@ export async function makeScene(canvas,onStage){
    col+=sunCol*mie*(1.-nightMix)*(.55+.65*hor);
    float sunDisc=smoothstep(.9991,.9997,dot(d,sunDir))*(1.-nightMix);
    col+=sunCol*sunDisc*(1.6*hdrScale);
+   float lcSun=clamp(cosT,0.,1.);
+   vec3 lcAxis=normalize(cross(sunDir,vec3(0.,1.,0.)));
+   vec2 lcRay=vec2(dot(lcAxis,d),dot(cross(sunDir,lcAxis),d));
+   float lcAngle=atan(lcRay.y,lcRay.x+.00001);
+   float lcFlare=pow(abs(cos(lcAngle*5.)),14.);
+   col+=sunCol*(1.-nightMix)*(pow(lcSun,98.)*.31+pow(lcSun,510.)*(.56+.24*lcFlare)+sunDisc*1.4)*hdrScale;
    // Layered clouds with sun-facing rim lighting
    vec2 uv=d.xz/(.12+yPos)*2.4+vec2(clockTime*.0026,clockTime*.0011);
    float c=noise(uv)*.58+noise(uv*2.65)*.29+noise(uv*6.8)*.13;
@@ -576,7 +586,7 @@ export async function makeScene(canvas,onStage){
    float rim=clamp((c-cSun)*2.2,0.,1.)*pow(cosT,2.2);
    float cloudMask=smoothstep(.53,.80,c)*smoothstep(.02,.24,d.y);
    vec3 cloudCol=mix(vec3(1.,.97,.93),vec3(1.,.80,.62),duskMix)+sunCol*rim*.55;
-   col=mix(col,cloudCol,brightness*.86*cloudMask*(1.-nightMix));
+   if(lcVolume<.5)col=mix(col,cloudCol,brightness*.86*cloudMask*(1.-nightMix));
    if(nightMix>.05){
     float nCloud=smoothstep(.38,.82,c)*smoothstep(.01,.30,d.y);
     col=mix(col,vec3(.075,.115,.19),nCloud*.62*nightMix);
@@ -600,6 +610,7 @@ export async function makeScene(canvas,onStage){
     float crescent=clamp(mDisc-mCut,0.,1.)*(1.-nCloud*.7);
     col+=vec3(.92,.96,1.)*(crescent*1.75+pow(max(0.,mCos),64.)*.18)*nightMix;
    }
+   col=lcBanks(col,d,sunCol,hdrScale);
    if(d.y<0.)col=mix(col,groundBounce,smoothstep(0.,-.35,d.y));
    return col;
   }`
@@ -613,7 +624,7 @@ export async function makeScene(canvas,onStage){
  const envCam=new T.CubeCamera(.1,40,envCubeRT)
  const envScene=new T.Scene()
  envScene.add(new T.Mesh(new T.SphereGeometry(20,24,14),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,toneMapped:false,uniforms:skyUniforms,vertexShader:skyVert,
+  side:T.BackSide,depthWrite:false,toneMapped:false,uniforms:{...skyUniforms,lcVolume:{value:0}},vertexShader:skyVert,
   fragmentShader:skyFragCore+'\nvoid main(){\ngl_FragColor=vec4(computeSky(normalize(v),2.4),1.);\n}'})))
  let envRT=null,envDirty=true
  function syncReflectiveEnv(){
@@ -869,17 +880,23 @@ export async function makeScene(canvas,onStage){
   leafMat.shadowSide=T.DoubleSide
   leafMat.onBeforeCompile=shader=>{
    shader.uniforms.clockTime=time
+   shader.uniforms.lcWind=naturalFx.wind
    shader.uniforms.frostLevel=frostLevel
    shader.uniforms.sunDir=sunDir
    shader.uniforms.evening=evening
    shader.uniforms.sssTint=sssTint
-   shader.vertexShader='attribute vec3 crownDir; uniform float clockTime; varying float vAlign; varying vec3 vWp,vCrownDir;\n'+shader.vertexShader
+   shader.vertexShader='attribute vec3 crownDir; uniform float lcWind,clockTime; varying float vAlign; varying vec3 vWp,vCrownDir;\n'+shader.vertexShader
     .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n vec3 rawNormal=objectNormal; objectNormal=normalize(mix(objectNormal,crownDir,.78)); vCrownDir=crownDir;')
     .replace('#include <project_vertex>',`
     float gust=sin(clockTime*1.45+transformed.x*.42+transformed.z*.31)*.65+sin(clockTime*2.35-transformed.x*.19)*.35;
     float lift=clamp((transformed.y-1.8)/7.0,0.0,1.0);
-    transformed.x+=gust*.11*lift;
-    transformed.z+=gust*.05*lift;
+    float lcWave=dot(transformed.xz,vec2(.129,.078));
+    float lcAir=sin(clockTime*1.19+lcWave)*.76+sin(clockTime*.67-lcWave*.76)*.24;
+    float lcTip=sin(clockTime*3.74+lcWave*4.+transformed.y*.67);
+    float lcBend=lcWind*lift*(.47*lcAir+.14*gust+.035*lcTip);
+    transformed.x+=lcBend;
+    transformed.y-=lcBend*lcBend*.14;
+    transformed.z+=lcBend*.46+lcWind*lift*.075*sin(clockTime*1.65+lcWave);
     vWp=transformed;
     #include <project_vertex>
     vec3 fn=normalize(normalMatrix*rawNormal);
@@ -893,7 +910,7 @@ export async function makeScene(canvas,onStage){
      vec3 vToCam=normalize(vWp-cameraPosition);
      float backSss=pow(clamp(dot(vToCam,sunDir),0.,1.),2.8);
      float rimUp=.42+.58*smoothstep(-.25,.85,vCrownDir.y);
-     totalEmissiveRadiance+=diffuseColor.rgb*sssTint*backSss*rimUp*(1.-evening)*.62;`)
+     totalEmissiveRadiance+=diffuseColor.rgb*sssTint*backSss*rimUp*(1.-evening)*.93;`)
   }
   leafMat.customProgramCacheKey=()=>'volumetric-sss-foliage'
   const topCan=document.createElement('canvas');topCan.width=topCan.height=192
@@ -1093,15 +1110,15 @@ export async function makeScene(canvas,onStage){
   sunDir.value.copy(fullSunOffset).normalize()
  }
  function updateShadowFrustum(walking,player){
-  const wantNear=qualityCfg.nearShadow&&walking&&camera.position.y<=35
+  const wantNear=(qualityCfg.nearShadow||naturalFx.hd())&&walking&&camera.position.y<=35
   if(wantNear){
    const ax=player?player.x:camera.position.x,az=player?player.z:camera.position.z
-   if(shadowMode!=='near'||Math.hypot(ax-lastShadowCenter.x,az-lastShadowCenter.z)>32){
-    const texel=140/sun.shadow.mapSize.x
+   if(shadowMode!=='near'||Math.hypot(ax-lastShadowCenter.x,az-lastShadowCenter.z)>20){
+    const texel=108/sun.shadow.mapSize.x
     const sx=Math.round(ax/texel)*texel,sz=Math.round(az/texel)*texel
     applySunOffset(sx,sz)
-    Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:10,far:1200})
-    sun.shadow.normalBias=.04;sun.shadow.bias=-.00018
+    Object.assign(sun.shadow.camera,{left:-54,right:54,top:54,bottom:-54,near:10,far:1200})
+    sun.shadow.normalBias=.027;sun.shadow.bias=-.000085
     sun.shadow.camera.updateProjectionMatrix()
     lastShadowCenter.set(sx,0,sz);shadowMode='near';renderer.shadowMap.needsUpdate=true
    }
@@ -1120,7 +1137,7 @@ export async function makeScene(canvas,onStage){
   const daytime=i===0
   sun.color.set(daytime&&winter?0xfff8f0:daytime&&autumn?0xffdfa8:c)
   sun.intensity=daytime&&winter?2.04:p
-  fullSunOffset.set(i===1?-510:330,i===1?222:winter?285:summer?610:autumn?385:470,287)
+  fullSunOffset.set(i===1?-510:330,i===1?195:i===2?470:winter?258:summer?473:autumn?309:352,287)
   applySunOffset(shadowMode==='near'?lastShadowCenter.x:0,shadowMode==='near'?lastShadowCenter.z:105)
   u.zen.value.set(daytime&&winter?0x92acc6:daytime&&summer?0x327fd0:zen)
   u.edge.value.set(fog)
@@ -1130,6 +1147,7 @@ export async function makeScene(canvas,onStage){
   sssTint.value.set(autumn?1.35:winter?.42:1.15,autumn?.88:winter?.52:1.05,autumn?.30:winter?.62:.52)
   u.groundBounce.value.set(i===2?0x18222c:i===1?0x664d3e:winter?0x7d8a94:autumn?0x7a6a4a:0x526452)
   scene.fog.base=density*(winter?1.12:1)
+  naturalFx.lights(sun,hemi,renderer,scene,lightPeriod,themes[lightPeriod],uDetailLevel,()=>qualityCfg.detailLevel)
   envDirty=true
   bakeEnv()
  }
@@ -1246,6 +1264,7 @@ export async function makeScene(canvas,onStage){
   quality=tier;qualityCfg=QUALITY_TIERS[tier]
   try{localStorage.setItem('campus.quality',tier)}catch{}
   uDetailLevel.value=qualityCfg.detailLevel
+  naturalFx.setQuality(tier);naturalFx.detail()
   if(qualityCfg.envScale>0&&(envDirty||!envRT))bakeEnv()
   else syncReflectiveEnv()
   if(qualityCfg.waterRes<=0){
@@ -1286,7 +1305,7 @@ export async function makeScene(canvas,onStage){
  const dynamicHooks=new Set()
  const registerDynamicHook=fn=>{dynamicHooks.add(fn);return ()=>dynamicHooks.delete(fn)}
  light(0)
- return {wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats,getLightState,registerDynamicHook,scene,camera,renderer,buildings,surfaces,pillars,classrooms,restrooms,hall,realism,light,draw(t,walking=false,dt=.016,player=null){
+ return {wardrobe,students,setSeason,setSnow,setQuality,getQuality,getQualityConfig,setMirrorEnabled,getPerfStats,getLightState,registerDynamicHook,naturalFx,scene,camera,renderer,buildings,surfaces,pillars,classrooms,restrooms,hall,realism,light,draw(t,walking=false,dt=.016,player=null){
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
    const near=walking?.06:Math.max(.12,camera.position.y*.034)
@@ -1307,7 +1326,7 @@ export async function makeScene(canvas,onStage){
    camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    updateWater()
-   time.value=t;sky.position.copy(camera.position);students(t,player);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);restrooms.update(camera,frustum);hall.update(t,camera);realism.update(t,dt,camera.position,evening.value,seasonName)
+   time.value=t;sky.position.copy(camera.position);naturalFx.land(camera,t,seasonName,lightPeriod);students(t,player);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);restrooms.update(camera,frustum);hall.update(t,camera);realism.update(t,dt,camera.position,evening.value,seasonName)
    dynamicHooks.forEach(fn=>fn(t,dt,walking,player))
    renderFrame()
  }}
