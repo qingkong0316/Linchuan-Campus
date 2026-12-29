@@ -390,10 +390,14 @@ function patchBatches(decoded) {
       }, ex.brick)
     } else if (matName === '米白石材') {
       rebuildBatch(batch, bb => {
-        // Drop B-zone south floor sill bar (Fig 1 left white bar)
-        if (bb[0] >= -12.60 && bb[1] <= -4.90 && bb[4] >= zS0 - 0.20 && bb[5] <= zS0 + 0.45 && bb[3] <= 21.65) return false
-        // Drop leftover east classroom sill stub at x=46.20..46.60
-        if (bb[0] >= 46.15 && bb[1] <= 46.65 && bb[2] >= 0.30 && bb[3] <= 21.65 && (bb[3] - bb[2]) <= 0.35 && bb[4] >= zSouth(b, 46.4) - 0.35 && bb[5] <= zSouth(b, 46.4) + 0.35) return false
+        // Drop ALL old south-wall stone sills/bars/door-glass trims across classrooms 1..6 AND C5
+        // (keeps giant corridor floor/ceiling slabs width>=30m, ceiling beams yLoc>3.25, outer balcony columns z>zs+0.7)
+        if (bb[0] >= -13.10 && bb[1] <= 71.20 && (bb[1] - bb[0]) < 30 && bb[2] >= 0.05 && bb[3] <= 21.55) {
+          const xm = Math.max(-13, Math.min(71, (bb[0] + bb[1]) * 0.5))
+          const zs = zSouth(b, xm)
+          const yLoc = bb[2] % FLOOR_H
+          if (bb[4] >= zs - 0.65 && bb[5] <= zs + 0.70 && yLoc >= 0.05 && yLoc <= 3.25) return false
+        }
         if (bb[0] >= -13.05 && bb[1] <= 46.25 && bb[5] < zN + 0.05 && bb[2] >= 0.35 && bb[3] <= 21.35) return false
         return true
       }, ex.stone)

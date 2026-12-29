@@ -1,5 +1,5 @@
-const MODEL_CACHE='linchuan-campus-v3'
-const PAGE_CACHE='linchuan-page-v8'
+const MODEL_CACHE='linchuan-campus-v4'
+const PAGE_CACHE='linchuan-page-v9'
 const HASHED_RE=/\/(app|style|plan|walk)\.[a-f0-9]{8}\.(js|css|json|bin)$/i
 const MEDIA_RE=/\/(boy|girl|baby)\.webp$/i
 self.addEventListener('install',()=>self.skipWaiting())
