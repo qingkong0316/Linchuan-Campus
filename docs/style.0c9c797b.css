@@ -748,22 +748,7 @@ body.sim-landscape #ui.walking #mInteract{right:0;bottom:150px;width:auto;min-wi
 body.sim-landscape #ui.walking #mobileActions:has(#mFlyUp:not([hidden]),#mFlyDown:not([hidden])) #mInteract{bottom:204px}
 body.sim-landscape #ui.walking #boardPrompt{display:none!important}
 
-/* 原作来源与致谢署名 */
-#originBadge{position:fixed;right:14px;bottom:8px;z-index:4;padding:3px 10px;border-radius:99px;background:rgba(14,42,38,.58);border:1px solid rgba(255,255,255,.28);color:#e9f6f0;font:500 11px/1.3 "Microsoft YaHei",sans-serif;text-decoration:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .15s,border-color .15s;white-space:nowrap}
-#originBadge b{color:#ffe49a;font-weight:700}
-#originBadge:hover{background:rgba(18,74,62,.85);border-color:#ffe49a}
-#ui.walking #originBadge{right:auto;left:50%;transform:translateX(-50%);bottom:4px;font-size:10.5px;padding:2px 9px}
-#ui.in-game #originBadge,#ui.in-lock-game #originBadge{display:none!important}
-@media(pointer:coarse) and (max-width:960px),(max-width:850px){
- #ui #originBadge{right:auto;left:50%;transform:translateX(-50%);bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;padding:2px 8px}
-}
-@media(max-width:460px){
- body:not(.sim-landscape) #ui #originBadge{bottom:max(2px,env(safe-area-inset-bottom));font-size:9.5px}
-}
-body.sim-landscape #ui #originBadge{right:auto;left:50%;transform:translateX(-50%);bottom:4px;font-size:10px;padding:2px 8px}
-#picker .originNote{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:#eef5f0;border:1px solid #d2e2d9;color:#2c5249;font:12px/1.5 "Microsoft YaHei",sans-serif;text-align:center}
-#picker .originNote a{color:#0f634e;font-weight:700;text-decoration:underline}
-#picker .originNote code{padding:1px 5px;border-radius:4px;background:#ffffff;color:#163d36;font-size:11.5px}
+/* 原作致谢与修改者说明（仅加载页与漫游指南内展示，不干扰漫游画面） */
 #guide .originCard{margin:0 0 12px;padding:10px 13px;border-radius:10px;background:#f7f2e3;border:1px solid #e1d0a4;border-left:4px solid #b53a2d;color:#3b311e;font-size:12.5px;line-height:1.65}
 #guide .originCard a{color:#0f634e;font-weight:700;text-decoration:underline}
 #guide .originCard code{padding:1px 5px;border-radius:4px;background:#fffdf6;color:#7a261d;font-size:11.5px}

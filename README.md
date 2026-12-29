@@ -1,7 +1,7 @@
 # 漫游临川一中 · Linchuan Campus
 
 > [!IMPORTANT]
-> **原作声明与致谢**：本项目为基于原作者 **[zwxll](https://github.com/zwxll)** 与贡献者开源的 **[zwxll/Linchuan-Campus](https://github.com/zwxll/Linchuan-Campus)**（抖音号 `Vvxxx1223`）进行的社区二次修改与体验优化版本。原版版权、核心建模与创意均归原作者及原项目贡献者所有；转载、录制视频或再创作时请务必保留原作署名与原仓库链接。
+> **原作致谢与修改说明**：本项目基于原作者 **[zwxll](https://github.com/zwxll)** 与贡献者开源的 **[zwxll/Linchuan-Campus](https://github.com/zwxll/Linchuan-Campus)**（抖音号 `Vvxxx1223`），由修改者 **[qingkong0316](https://github.com/qingkong0316/Linchuan-Campus)** 进行二次修改与体验优化。原版版权、核心建模与创意均归原作者及原项目贡献者所有。
 
 > 从南门再走一次，去教室，去操场，给那年的自己留一封信。
 
